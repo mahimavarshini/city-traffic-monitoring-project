@@ -211,7 +211,7 @@ export function AccidentsView({ accidents, zones, onRefresh, notify }) {
               required
               value={form.location}
               onChange={(e) => setForm({ ...form, location: e.target.value })}
-              placeholder="e.g. Tech Corridor East - Main Gate"
+              placeholder="e.g. Benz Circle - MG Road Signal"
               className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800"
             />
           </div>

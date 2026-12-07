@@ -103,12 +103,12 @@ class SQLiteTrafficDAO(TrafficDAO):
                 return
 
             zones = [
-                ("Downtown Central Hub", "Main commercial intersection, 6-lane arterial junction with metro interchange", 110, 180, 17.3850, 78.4867),
-                ("Tech Corridor East", "IT park expressway, high peak-hour commuter density & smart signals", 95, 220, 17.4435, 78.3772),
-                ("Harbor Logistics Ring", "Heavy freight & port transit route with weighbridge checkpoints", 120, 140, 17.3616, 78.4747),
-                ("North University Avenue", "Campus & hospital corridor with pedestrian scramble crossings", 80, 130, 17.4239, 78.5260),
-                ("Westside Bypass Flyover", "Elevated ring-road interchange connecting suburban arterials", 75, 240, 17.4065, 78.4310),
-                ("Old Market Square", "Dense mixed-use heritage lanes with bus rapid transit bays", 105, 110, 17.3713, 78.4804),
+                ("Benz Circle", "NH-16 & MG Road main junction, heavy city bus & commuter hub", 110, 180, 16.4971, 80.6540),
+                ("PNBS Bus Stand", "Pandit Nehru Central Bus Station & Krishna River approach", 95, 220, 16.5062, 80.6203),
+                ("Kanaka Durga Varadhi", "Guntur-Vijayawada Krishna River bridge & freight entry highway", 120, 140, 16.4945, 80.6128),
+                ("Patamata & Autonagar", "Industrial estate & commercial avenue with peak commuter traffic", 80, 130, 16.4949, 80.6695),
+                ("Gannavaram Airport Road", "NH-16 expressway corridor connecting Ramavarappadu Ring", 75, 240, 16.5245, 80.7209),
+                ("Besant Road & Eluru Road", "Central shopping lanes & busy market transit stretch", 105, 110, 16.5123, 80.6317),
             ]
             conn.executemany(
                 "INSERT INTO zones (zone_name, area_details, signal_cycle_sec, capacity_vehicles, lat, lng) VALUES (?, ?, ?, ?, ?, ?)",
@@ -116,10 +116,11 @@ class SQLiteTrafficDAO(TrafficDAO):
             )
 
             authorities = [
-                ("Inspector Karunakar Eede", "+91-98480-11220 | k.eede@citytraffic.gov", "Chief Traffic Coordinator", 1),
-                ("Officer Priya Sharma", "+91-98480-22331 | p.sharma@citytraffic.gov", "Zone Operations Lead", 2),
-                ("Officer Arjun Rao", "+91-98480-33442 | a.rao@citytraffic.gov", "Freight & Incident Officer", 3),
-                ("Officer Meera Nair", "+91-98480-44553 | m.nair@citytraffic.gov", "Signal Timing Engineer", 4),
+                ("Karunakar", "+91-98480-11220 | karunakar@vjdtraffic.gov", "Chief Traffic Coordinator", 1),
+                ("Bulli Raju", "+91-98480-22331 | bulliraju@vjdtraffic.gov", "Zone Operations Lead", 2),
+                ("Yasaswi", "+91-98480-33442 | yasaswi@vjdtraffic.gov", "Bridge & Freight Officer", 3),
+                ("Vignesh", "+91-98480-44553 | vignesh@vjdtraffic.gov", "Signal Timing Engineer", 4),
+                ("Mayank", "+91-98480-55664 | mayank@vjdtraffic.gov", "Highway Patrol Officer", 5),
             ]
             conn.executemany(
                 "INSERT INTO traffic_authority (name, contact_info, role, assigned_zone_id) VALUES (?, ?, ?, ?)",
@@ -127,17 +128,17 @@ class SQLiteTrafficDAO(TrafficDAO):
             )
 
             vehicles = [
-                ("Car", "TS09-AB-1042", 48, _utc_iso(-45), None, 1, 22.5, "active"),
-                ("Bus", "TS09-Z-4410", 14, _utc_iso(-40), None, 1, 18.0, "active"),
-                ("EV", "TS07-EV-8821", 52, _utc_iso(-35), None, 2, 34.0, "active"),
-                ("Motorcycle", "TS08-MC-3391", 64, _utc_iso(-30), None, 2, 31.5, "active"),
-                ("Truck", "AP28-TR-9910", 42, _utc_iso(-55), None, 3, 14.2, "active"),
-                ("Car", "TS09-CD-5520", 26, _utc_iso(-25), None, 4, 43.0, "active"),
-                ("Emergency", "TS09-EM-0108", 3, _utc_iso(-10), None, 1, 54.0, "active"),
-                ("Bus", "TS10-RT-7742", 18, _utc_iso(-20), None, 6, 16.8, "active"),
-                ("Car", "TS09-XY-6612", 44, _utc_iso(-18), None, 5, 52.0, "active"),
-                ("Car", "TS09-LM-2201", 32, _utc_iso(-12), None, 6, 19.5, "active"),
-                ("Truck", "TS11-FR-2104", 12, _utc_iso(-90), _utc_iso(-20), 3, 38.0, "exited"),
+                ("Car", "AP16-AB-1042", 48, _utc_iso(-45), None, 1, 22.5, "active"),
+                ("Bus", "AP16-Z-4410", 14, _utc_iso(-40), None, 1, 18.0, "active"),
+                ("EV", "AP39-EV-8821", 52, _utc_iso(-35), None, 2, 34.0, "active"),
+                ("Motorcycle", "AP16-MC-3391", 64, _utc_iso(-30), None, 2, 31.5, "active"),
+                ("Truck", "AP39-TR-9910", 42, _utc_iso(-55), None, 3, 14.2, "active"),
+                ("Car", "AP16-CD-5520", 26, _utc_iso(-25), None, 4, 43.0, "active"),
+                ("Emergency", "AP16-EM-0108", 3, _utc_iso(-10), None, 1, 54.0, "active"),
+                ("Bus", "AP16-RT-7742", 18, _utc_iso(-20), None, 6, 16.8, "active"),
+                ("Car", "AP39-XY-6612", 44, _utc_iso(-18), None, 5, 52.0, "active"),
+                ("Car", "AP16-LM-2201", 32, _utc_iso(-12), None, 6, 19.5, "active"),
+                ("Truck", "AP39-FR-2104", 12, _utc_iso(-90), _utc_iso(-20), 3, 38.0, "exited"),
             ]
             conn.executemany(
                 "INSERT INTO vehicles (vehicle_type, license_plate, vehicle_count, entry_time, exit_time, zone_id, speed_kmh, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
@@ -145,10 +146,10 @@ class SQLiteTrafficDAO(TrafficDAO):
             )
 
             accidents = [
-                ("Downtown Central Hub - Gate 3 Signal", "High", _utc_iso(-28), "Inspector Karunakar Eede", 1, "Responding", "Two-vehicle rear-end collision blocking leftmost lane near metro pillar 14."),
-                ("Harbor Logistics Ring - Pier Turn", "Critical", _utc_iso(-14), "CCTV Sensor #H-09", 3, "Active", "Freight trailer jackknife causing severe bottleneck on southbound ramp."),
-                ("Old Market Square - North Arch", "Medium", _utc_iso(-120), "Officer Meera Nair", 6, "Resolved", "Minor bus-auto fender bender; vehicles moved to shoulder."),
-                ("Tech Corridor East - Cyber Tower Junction", "Low", _utc_iso(-240), "Patrol Unit 12", 2, "Resolved", "Stalled hatchback cleared within 12 minutes."),
+                ("Benz Circle - MG Road Signal", "High", _utc_iso(-28), "Karunakar", 1, "Responding", "Two-vehicle rear-end collision blocking leftmost lane near Benz Circle flyover ramp."),
+                ("Kanaka Durga Varadhi - South Ramp", "Critical", _utc_iso(-14), "Yasaswi", 3, "Active", "Freight trailer breakdown causing heavy queue on Vijayawada-bound bridge lane."),
+                ("Besant Road & Eluru Road - Cross Junction", "Medium", _utc_iso(-120), "Vignesh", 6, "Resolved", "Minor bus-auto fender bender; vehicles moved to side lane."),
+                ("PNBS Bus Stand - Outgate Signal", "Low", _utc_iso(-240), "Bulli Raju", 2, "Resolved", "Stalled car cleared within 12 minutes."),
             ]
             conn.executemany(
                 "INSERT INTO accidents (location, severity, time, reported_by, zone_id, status, description) VALUES (?, ?, ?, ?, ?, ?, ?)",
@@ -183,7 +184,7 @@ class SQLiteTrafficDAO(TrafficDAO):
             report_metrics = json.dumps({
                 "total_active_vehicles": 343,
                 "active_accidents": 2,
-                "highest_congestion_zone": "Harbor Logistics Ring",
+                "highest_congestion_zone": "Kanaka Durga Varadhi",
                 "avg_city_speed_kmh": 29.8,
             })
             conn.execute(
@@ -191,8 +192,8 @@ class SQLiteTrafficDAO(TrafficDAO):
                 (
                     "Daily Traffic & Incident Brief",
                     _utc_iso(-15),
-                    "Inspector Karunakar Eede",
-                    "Citywide traffic volume peaked across Downtown Central Hub and Harbor Logistics Ring. Freight incident at Pier Turn triggered an emergency signal cycle extension (+25s green phase on alternate corridor). AI Forecast advises diverting heavy vehicles via Westside Bypass Flyover for the next 90 minutes.",
+                    "Karunakar",
+                    "Vijayawada traffic volume peaked across Benz Circle and Kanaka Durga Varadhi. Freight breakdown on Varadhi South Ramp triggered an emergency signal cycle extension (+25s green phase on alternate corridor). AI Forecast advises routing highway commuters via Gannavaram Airport Road for the next 90 minutes.",
                     report_metrics,
                 ),
             )

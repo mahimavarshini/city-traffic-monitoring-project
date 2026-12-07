@@ -59,9 +59,9 @@ def test_accident_crud_and_report_generation(tmp_path: Path):
     acc_res = client.post(
         "/api/accidents",
         json={
-            "location": "North University Avenue - East Gate",
+            "location": "Patamata & Autonagar - Main Gate",
             "severity": "High",
-            "reported_by": "Officer Meera Nair",
+            "reported_by": "Vignesh",
             "zone_id": 4,
             "status": "Active",
             "description": "Multi-bike skid blocking lane 1",
