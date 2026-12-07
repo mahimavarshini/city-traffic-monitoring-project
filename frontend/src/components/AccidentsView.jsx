@@ -1,14 +1,13 @@
 import React, { useMemo, useState } from 'react';
-import { AlertTriangle, Edit3, Plus, ShieldAlert, Trash2 } from 'lucide-react';
+import { AlertTriangle, Edit3, Plus, Trash2 } from 'lucide-react';
 import { api } from '../api/client';
-import { GlassCard, LevelBadge, Modal, formatTimeAgo } from './ui';
+import { Card, Modal, StatusBadge, formatTimeAgo } from './ui';
 
 const SEVERITIES = ['Low', 'Medium', 'High', 'Critical'];
 const STATUSES = ['Active', 'Responding', 'Resolved'];
 
 export function AccidentsView({ accidents, zones, onRefresh, notify }) {
   const [statusFilter, setStatusFilter] = useState('all');
-  const [severityFilter, setSeverityFilter] = useState('all');
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -23,12 +22,8 @@ export function AccidentsView({ accidents, zones, onRefresh, notify }) {
   });
 
   const filtered = useMemo(() => {
-    return accidents.filter((a) => {
-      const matchS = statusFilter === 'all' || a.status === statusFilter;
-      const matchSev = severityFilter === 'all' || a.severity === severityFilter;
-      return matchS && matchSev;
-    });
-  }, [accidents, statusFilter, severityFilter]);
+    return accidents.filter((a) => statusFilter === 'all' || a.status === statusFilter);
+  }, [accidents, statusFilter]);
 
   const openCreate = () => {
     setEditing(null);
@@ -63,10 +58,10 @@ export function AccidentsView({ accidents, zones, onRefresh, notify }) {
       const payload = { ...form, zone_id: Number(form.zone_id) };
       if (editing) {
         await api.updateAccident(editing.accident_id, payload);
-        notify('Accident report updated & zone congestion synced.');
+        notify('Accident report updated.');
       } else {
         await api.createAccident(payload);
-        notify('New accident logged & congestion impact calculated.');
+        notify('Accident reported and alert posted.');
       }
       setModalOpen(false);
       await onRefresh();
@@ -80,7 +75,7 @@ export function AccidentsView({ accidents, zones, onRefresh, notify }) {
   const handleStatusChange = async (a, nextStatus) => {
     try {
       await api.updateAccident(a.accident_id, { status: nextStatus });
-      notify(`Incident #${a.accident_id} marked ${nextStatus}.`);
+      notify(`Incident #${a.accident_id} marked as ${nextStatus}.`);
       await onRefresh();
     } catch (err) {
       notify(err.message, 'error');
@@ -88,10 +83,10 @@ export function AccidentsView({ accidents, zones, onRefresh, notify }) {
   };
 
   const handleDelete = async (a) => {
-    if (!window.confirm(`Delete accident record #${a.accident_id} (${a.location})?`)) return;
+    if (!window.confirm(`Delete accident record at ${a.location}?`)) return;
     try {
       await api.deleteAccident(a.accident_id);
-      notify(`Deleted incident #${a.accident_id}.`);
+      notify('Accident record deleted.');
       await onRefresh();
     } catch (err) {
       notify(err.message, 'error');
@@ -99,84 +94,78 @@ export function AccidentsView({ accidents, zones, onRefresh, notify }) {
   };
 
   return (
-    <div className="space-y-5">
-      <GlassCard className="p-5">
-        <div className="flex flex-wrap items-center justify-between gap-4">
+    <div className="space-y-4">
+      <Card className="p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-lg font-semibold text-white flex items-center gap-2">
-              <ShieldAlert className="h-5 w-5 text-rose-400" />
-              Accident & Emergency Incident Log
+            <h2 className="text-lg font-semibold text-slate-900 flex items-center gap-2">
+              <AlertTriangle className="h-5 w-5 text-slate-700" />
+              Accident & Road Alerts
             </h2>
-            <p className="text-xs text-slate-400 mt-0.5">
-              Track collisions, dispatch responders, and resolve bottlenecks with automatic zone impact scoring.
+            <p className="text-xs text-slate-500 mt-0.5">
+              Report road accidents so commuters can avoid blocked lanes and authorities can dispatch help.
             </p>
           </div>
           <button
             onClick={openCreate}
-            className="inline-flex items-center gap-2 rounded-xl bg-rose-500 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-rose-400 cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[#C5ADC5] px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-[#b79bb7] cursor-pointer"
           >
             <Plus className="h-4 w-4" />
-            Report Incident
+            Report Accident
           </button>
         </div>
 
-        <div className="mt-4 flex flex-wrap gap-3">
-          <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="rounded-xl border border-slate-800 bg-slate-950/70 px-3 py-2 text-sm text-slate-200"
-          >
-            <option value="all">All Statuses</option>
-            {STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
-          </select>
-          <select
-            value={severityFilter}
-            onChange={(e) => setSeverityFilter(e.target.value)}
-            className="rounded-xl border border-slate-800 bg-slate-950/70 px-3 py-2 text-sm text-slate-200"
-          >
-            <option value="all">All Severities</option>
-            {SEVERITIES.map((s) => <option key={s} value={s}>{s}</option>)}
-          </select>
+        <div className="mt-4 flex flex-wrap gap-2">
+          {['all', ...STATUSES].map((s) => (
+            <button
+              key={s}
+              onClick={() => setStatusFilter(s)}
+              className={`rounded-lg border px-3 py-1.5 text-xs font-medium cursor-pointer ${
+                statusFilter === s
+                  ? 'border-[#B2B5E0] bg-[#B2B5E0] text-slate-900'
+                  : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+              }`}
+            >
+              {s === 'all' ? 'All Incidents' : s}
+            </button>
+          ))}
         </div>
 
-        <div className="mt-5 grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
           {filtered.map((a) => (
             <div
               key={a.accident_id}
-              className="rounded-xl border border-slate-800 bg-slate-950/60 p-4 flex flex-col justify-between gap-3 hover:border-slate-700 transition"
+              className="rounded-lg border border-slate-200 bg-white p-4 flex flex-col justify-between gap-3"
             >
               <div>
                 <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <AlertTriangle className="h-4 w-4 text-rose-400 shrink-0" />
-                    <h3 className="font-semibold text-white text-sm">{a.location}</h3>
-                  </div>
+                  <h3 className="font-semibold text-slate-900 text-sm">{a.location}</h3>
                   <div className="flex items-center gap-1.5">
-                    <LevelBadge level={a.severity} />
-                    <LevelBadge level={a.status} />
+                    <StatusBadge level={a.severity} />
+                    <StatusBadge level={a.status} />
                   </div>
                 </div>
-                <p className="mt-2 text-xs text-slate-300 leading-relaxed">
-                  {a.description || 'No additional field notes recorded.'}
+                <p className="mt-2 text-xs text-slate-600 leading-relaxed">
+                  {a.description || 'No extra description provided.'}
                 </p>
-                <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-slate-400">
-                  <span>Zone: <strong className="text-slate-200">{a.zone_name || 'Unassigned'}</strong></span>
-                  <span>Reported by: <strong className="text-slate-200">{a.reported_by}</strong></span>
-                  <span>Time: <strong className="text-slate-200">{formatTimeAgo(a.time)}</strong></span>
+                <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500">
+                  <span>Zone: <strong className="text-slate-800">{a.zone_name || 'General'}</strong></span>
+                  <span>Reported by: <strong className="text-slate-800">{a.reported_by}</strong></span>
+                  <span>{formatTimeAgo(a.time)}</span>
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-800/80 pt-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
                 <div className="flex items-center gap-1.5">
                   {STATUSES.map((st) => (
                     <button
                       key={st}
                       onClick={() => handleStatusChange(a, st)}
                       disabled={a.status === st}
-                      className={`rounded-lg px-2.5 py-1 text-xs font-medium transition cursor-pointer ${
+                      className={`rounded px-2.5 py-1 text-xs font-medium border cursor-pointer ${
                         a.status === st
-                          ? 'bg-slate-800 text-white border border-slate-600'
-                          : 'bg-slate-900 text-slate-400 hover:bg-slate-800 hover:text-white border border-slate-800'
+                          ? 'border-[#C5ADC5] bg-[#C5ADC5]/35 text-slate-900'
+                          : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
                       }`}
                     >
                       {st}
@@ -186,13 +175,15 @@ export function AccidentsView({ accidents, zones, onRefresh, notify }) {
                 <div className="flex items-center gap-1.5">
                   <button
                     onClick={() => openEdit(a)}
-                    className="rounded-lg border border-slate-700 bg-slate-900 p-1.5 text-slate-300 hover:text-white cursor-pointer"
+                    title="Edit"
+                    className="rounded border border-slate-300 bg-white p-1.5 text-slate-600 hover:bg-slate-100 cursor-pointer"
                   >
                     <Edit3 className="h-3.5 w-3.5" />
                   </button>
                   <button
                     onClick={() => handleDelete(a)}
-                    className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-1.5 text-rose-300 hover:bg-rose-500/20 cursor-pointer"
+                    title="Delete"
+                    className="rounded border border-rose-200 bg-rose-50 p-1.5 text-rose-600 hover:bg-rose-100 cursor-pointer"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
@@ -201,37 +192,37 @@ export function AccidentsView({ accidents, zones, onRefresh, notify }) {
             </div>
           ))}
           {filtered.length === 0 && (
-            <div className="col-span-full py-10 text-center text-sm text-slate-400">
-              No incident records found for the selected filters.
+            <div className="col-span-full py-8 text-center text-sm text-slate-500">
+              No accident records in this category.
             </div>
           )}
         </div>
-      </GlassCard>
+      </Card>
 
       <Modal
         open={modalOpen}
-        title={editing ? `Update Incident #${editing.accident_id}` : 'Report New Traffic Accident'}
+        title={editing ? `Edit Accident #${editing.accident_id}` : 'Report Road Accident'}
         onClose={() => setModalOpen(false)}
       >
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-xs font-medium text-slate-300 mb-1">Exact Location / Landmark</label>
+            <label className="block text-xs font-medium text-slate-700 mb-1">Location / Landmark</label>
             <input
               required
               value={form.location}
               onChange={(e) => setForm({ ...form, location: e.target.value })}
-              placeholder="e.g. Tech Corridor East - Flyover Exit 2"
-              className="w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white"
+              placeholder="e.g. Tech Corridor East - Main Gate"
+              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800"
             />
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1">Zone</label>
+              <label className="block text-xs font-medium text-slate-700 mb-1">Zone</label>
               <select
                 value={form.zone_id}
                 onChange={(e) => setForm({ ...form, zone_id: Number(e.target.value) })}
-                className="w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white"
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800"
               >
                 {zones.map((z) => (
                   <option key={z.zone_id} value={z.zone_id}>{z.zone_name}</option>
@@ -239,11 +230,11 @@ export function AccidentsView({ accidents, zones, onRefresh, notify }) {
               </select>
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1">Severity</label>
+              <label className="block text-xs font-medium text-slate-700 mb-1">Severity</label>
               <select
                 value={form.severity}
                 onChange={(e) => setForm({ ...form, severity: e.target.value })}
-                className="w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white"
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800"
               >
                 {SEVERITIES.map((s) => <option key={s} value={s}>{s}</option>)}
               </select>
@@ -252,20 +243,20 @@ export function AccidentsView({ accidents, zones, onRefresh, notify }) {
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1">Reported By</label>
+              <label className="block text-xs font-medium text-slate-700 mb-1">Reported By</label>
               <input
                 required
                 value={form.reported_by}
                 onChange={(e) => setForm({ ...form, reported_by: e.target.value })}
-                className="w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white"
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1">Status</label>
+              <label className="block text-xs font-medium text-slate-700 mb-1">Status</label>
               <select
                 value={form.status}
                 onChange={(e) => setForm({ ...form, status: e.target.value })}
-                className="w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white"
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800"
               >
                 {STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
               </select>
@@ -273,13 +264,13 @@ export function AccidentsView({ accidents, zones, onRefresh, notify }) {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-300 mb-1">Incident Details</label>
+            <label className="block text-xs font-medium text-slate-700 mb-1">Details</label>
             <textarea
               rows={3}
               value={form.description}
               onChange={(e) => setForm({ ...form, description: e.target.value })}
-              placeholder="Describe lane blockage, emergency units needed, etc."
-              className="w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white"
+              placeholder="Describe what happened..."
+              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800"
             />
           </div>
 
@@ -287,16 +278,16 @@ export function AccidentsView({ accidents, zones, onRefresh, notify }) {
             <button
               type="button"
               onClick={() => setModalOpen(false)}
-              className="rounded-xl border border-slate-700 px-4 py-2 text-sm text-slate-300 hover:bg-slate-800 cursor-pointer"
+              className="rounded-lg border border-slate-300 px-4 py-2 text-sm text-slate-700 hover:bg-slate-100 cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="rounded-xl bg-rose-500 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-400 disabled:opacity-50 cursor-pointer"
+              className="rounded-lg bg-[#C5ADC5] px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-[#b79bb7] disabled:opacity-50 cursor-pointer"
             >
-              {saving ? 'Saving...' : editing ? 'Save Incident' : 'Submit Incident'}
+              {saving ? 'Saving...' : editing ? 'Save Changes' : 'Submit Report'}
             </button>
           </div>
         </form>

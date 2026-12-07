@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
-import { Car, CheckCircle2, Edit3, Plus, Search, Trash2 } from 'lucide-react';
+import { Car, Edit3, Plus, Search, Trash2 } from 'lucide-react';
 import { api } from '../api/client';
-import { GlassCard, LevelBadge, Modal, formatTimeAgo } from './ui';
+import { Card, Modal, StatusBadge, formatTimeAgo } from './ui';
 
 const VEHICLE_TYPES = ['Car', 'Bus', 'Truck', 'Motorcycle', 'EV', 'Emergency'];
 
@@ -74,10 +74,10 @@ export function VehiclesView({ vehicles, zones, onRefresh, notify }) {
       };
       if (editing) {
         await api.updateVehicle(editing.vehicle_id, payload);
-        notify('Vehicle record updated & zone congestion recalculated.');
+        notify('Vehicle record updated.');
       } else {
         await api.createVehicle(payload);
-        notify('Vehicle record logged & zone congestion updated.');
+        notify('Vehicle record added.');
       }
       setModalOpen(false);
       await onRefresh();
@@ -88,10 +88,10 @@ export function VehiclesView({ vehicles, zones, onRefresh, notify }) {
     }
   };
 
-  const handleQuickExit = async (v) => {
+  const handleMarkExited = async (v) => {
     try {
       await api.updateVehicle(v.vehicle_id, { status: 'exited' });
-      notify(`${v.license_plate} marked exited; congestion score refreshed.`);
+      notify(`${v.license_plate} marked as exited.`);
       await onRefresh();
     } catch (err) {
       notify(err.message, 'error');
@@ -102,7 +102,7 @@ export function VehiclesView({ vehicles, zones, onRefresh, notify }) {
     if (!window.confirm(`Delete vehicle record ${v.license_plate}?`)) return;
     try {
       await api.deleteVehicle(v.vehicle_id);
-      notify(`Deleted record ${v.license_plate}.`);
+      notify(`Deleted ${v.license_plate}.`);
       await onRefresh();
     } catch (err) {
       notify(err.message, 'error');
@@ -110,28 +110,27 @@ export function VehiclesView({ vehicles, zones, onRefresh, notify }) {
   };
 
   return (
-    <div className="space-y-5">
-      <GlassCard className="p-5">
-        <div className="flex flex-wrap items-center justify-between gap-4">
+    <div className="space-y-4">
+      <Card className="p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-lg font-semibold text-white flex items-center gap-2">
-              <Car className="h-5 w-5 text-cyan-400" />
-              Vehicle Telemetry & Fleet Registry
+            <h2 className="text-lg font-semibold text-slate-900 flex items-center gap-2">
+              <Car className="h-5 w-5 text-slate-700" />
+              Vehicle Records
             </h2>
-            <p className="text-xs text-slate-400 mt-0.5">
-              Adding, updating, or exiting vehicle batches automatically recalculates live zone congestion scores.
+            <p className="text-xs text-slate-500 mt-0.5">
+              Add, update, or remove vehicle entries. Zone traffic levels update automatically.
             </p>
           </div>
           <button
             onClick={openCreate}
-            className="inline-flex items-center gap-2 rounded-xl bg-cyan-500 px-4 py-2.5 text-sm font-semibold text-slate-950 transition hover:bg-cyan-400 cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[#C5ADC5] px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-[#b79bb7] cursor-pointer"
           >
             <Plus className="h-4 w-4" />
-            Add Vehicle Record
+            Add Vehicle
           </button>
         </div>
 
-        {/* Filters */}
         <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-4">
           <div className="relative md:col-span-2">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -139,13 +138,13 @@ export function VehiclesView({ vehicles, zones, onRefresh, notify }) {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search license plate, type, or zone..."
-              className="w-full rounded-xl border border-slate-800 bg-slate-950/70 py-2 pl-9 pr-3 text-sm text-white placeholder-slate-500 focus:border-cyan-500/60 focus:outline-none"
+              className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-9 pr-3 text-sm text-slate-800 placeholder-slate-400 focus:border-[#B2B5E0] focus:outline-none"
             />
           </div>
           <select
             value={zoneFilter}
             onChange={(e) => setZoneFilter(e.target.value)}
-            className="rounded-xl border border-slate-800 bg-slate-950/70 px-3 py-2 text-sm text-slate-200 focus:border-cyan-500/60 focus:outline-none"
+            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-[#B2B5E0] focus:outline-none"
           >
             <option value="all">All Zones</option>
             {zones.map((z) => (
@@ -157,65 +156,63 @@ export function VehiclesView({ vehicles, zones, onRefresh, notify }) {
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="rounded-xl border border-slate-800 bg-slate-950/70 px-3 py-2 text-sm text-slate-200 focus:border-cyan-500/60 focus:outline-none"
+            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-[#B2B5E0] focus:outline-none"
           >
             <option value="all">All Statuses</option>
-            <option value="active">Active in Zone</option>
+            <option value="active">Active</option>
             <option value="exited">Exited</option>
           </select>
         </div>
 
-        {/* Table */}
         <div className="mt-4 overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead>
-              <tr className="border-b border-slate-800 text-xs uppercase tracking-wider text-slate-400">
-                <th className="py-3 pr-4">Plate / Batch ID</th>
-                <th className="py-3 pr-4">Type</th>
-                <th className="py-3 pr-4">Count</th>
-                <th className="py-3 pr-4">Zone</th>
-                <th className="py-3 pr-4">Speed</th>
-                <th className="py-3 pr-4">Entry</th>
-                <th className="py-3 pr-4">Status</th>
-                <th className="py-3 text-right">Actions</th>
+              <tr className="border-b border-slate-200 bg-[#B2B5E0]/25 text-xs font-semibold uppercase text-slate-700">
+                <th className="py-2.5 px-3">License Plate</th>
+                <th className="py-2.5 px-3">Type</th>
+                <th className="py-2.5 px-3">Count</th>
+                <th className="py-2.5 px-3">Zone</th>
+                <th className="py-2.5 px-3">Speed</th>
+                <th className="py-2.5 px-3">Time</th>
+                <th className="py-2.5 px-3">Status</th>
+                <th className="py-2.5 px-3 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800/70">
+            <tbody className="divide-y divide-slate-200">
               {filtered.map((v) => (
-                <tr key={v.vehicle_id} className="hover:bg-slate-800/30 transition">
-                  <td className="py-3 pr-4 font-mono-num font-semibold text-white">{v.license_plate}</td>
-                  <td className="py-3 pr-4 text-slate-300">{v.vehicle_type}</td>
-                  <td className="py-3 pr-4 font-mono-num text-cyan-300">{v.vehicle_count}</td>
-                  <td className="py-3 pr-4 text-slate-300">{v.zone_name || `Zone #${v.zone_id}`}</td>
-                  <td className="py-3 pr-4 font-mono-num text-slate-300">{v.speed_kmh} km/h</td>
-                  <td className="py-3 pr-4 text-xs text-slate-400">{formatTimeAgo(v.entry_time)}</td>
-                  <td className="py-3 pr-4">
-                    <LevelBadge level={v.status} />
+                <tr key={v.vehicle_id} className="hover:bg-slate-50">
+                  <td className="py-2.5 px-3 font-medium text-slate-900">{v.license_plate}</td>
+                  <td className="py-2.5 px-3 text-slate-700">{v.vehicle_type}</td>
+                  <td className="py-2.5 px-3 text-slate-700">{v.vehicle_count}</td>
+                  <td className="py-2.5 px-3 text-slate-700">{v.zone_name || `Zone #${v.zone_id}`}</td>
+                  <td className="py-2.5 px-3 text-slate-700">{v.speed_kmh} km/h</td>
+                  <td className="py-2.5 px-3 text-xs text-slate-500">{formatTimeAgo(v.entry_time)}</td>
+                  <td className="py-2.5 px-3">
+                    <StatusBadge level={v.status} />
                   </td>
-                  <td className="py-3 text-right">
+                  <td className="py-2.5 px-3 text-right">
                     <div className="inline-flex items-center gap-1.5">
                       {v.status === 'active' && (
                         <button
-                          onClick={() => handleQuickExit(v)}
-                          title="Mark Exited"
-                          className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-1.5 text-emerald-300 hover:bg-emerald-500/20 cursor-pointer"
+                          onClick={() => handleMarkExited(v)}
+                          className="rounded border border-slate-300 bg-white px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 cursor-pointer"
                         >
-                          <CheckCircle2 className="h-4 w-4" />
+                          Mark Exited
                         </button>
                       )}
                       <button
                         onClick={() => openEdit(v)}
-                        title="Edit Record"
-                        className="rounded-lg border border-slate-700 bg-slate-800/70 p-1.5 text-slate-300 hover:text-white cursor-pointer"
+                        title="Edit"
+                        className="rounded border border-slate-300 bg-white p-1.5 text-slate-600 hover:bg-slate-100 hover:text-slate-900 cursor-pointer"
                       >
-                        <Edit3 className="h-4 w-4" />
+                        <Edit3 className="h-3.5 w-3.5" />
                       </button>
                       <button
                         onClick={() => handleDelete(v)}
-                        title="Delete Record"
-                        className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-1.5 text-rose-300 hover:bg-rose-500/20 cursor-pointer"
+                        title="Delete"
+                        className="rounded border border-rose-200 bg-rose-50 p-1.5 text-rose-600 hover:bg-rose-100 cursor-pointer"
                       >
-                        <Trash2 className="h-4 w-4" />
+                        <Trash2 className="h-3.5 w-3.5" />
                       </button>
                     </div>
                   </td>
@@ -223,29 +220,29 @@ export function VehiclesView({ vehicles, zones, onRefresh, notify }) {
               ))}
               {filtered.length === 0 && (
                 <tr>
-                  <td colSpan={8} className="py-8 text-center text-slate-400">
-                    No vehicle records match your current filters.
+                  <td colSpan={8} className="py-8 text-center text-slate-500">
+                    No vehicle records match your search.
                   </td>
                 </tr>
               )}
             </tbody>
           </table>
         </div>
-      </GlassCard>
+      </Card>
 
       <Modal
         open={modalOpen}
-        title={editing ? `Edit Vehicle — ${editing.license_plate}` : 'Register New Vehicle Telemetry'}
+        title={editing ? `Edit Vehicle — ${editing.license_plate}` : 'Add New Vehicle'}
         onClose={() => setModalOpen(false)}
       >
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1">Vehicle Type</label>
+              <label className="block text-xs font-medium text-slate-700 mb-1">Vehicle Type</label>
               <select
                 value={form.vehicle_type}
                 onChange={(e) => setForm({ ...form, vehicle_type: e.target.value })}
-                className="w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white"
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800"
               >
                 {VEHICLE_TYPES.map((t) => (
                   <option key={t} value={t}>{t}</option>
@@ -253,20 +250,20 @@ export function VehiclesView({ vehicles, zones, onRefresh, notify }) {
               </select>
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1">License Plate / Batch</label>
+              <label className="block text-xs font-medium text-slate-700 mb-1">License Plate</label>
               <input
                 required
                 value={form.license_plate}
                 onChange={(e) => setForm({ ...form, license_plate: e.target.value })}
                 placeholder="TS09-AB-1234"
-                className="w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white uppercase"
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 uppercase"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1">Vehicle Count</label>
+              <label className="block text-xs font-medium text-slate-700 mb-1">Vehicle Count</label>
               <input
                 type="number"
                 min={1}
@@ -274,11 +271,11 @@ export function VehiclesView({ vehicles, zones, onRefresh, notify }) {
                 required
                 value={form.vehicle_count}
                 onChange={(e) => setForm({ ...form, vehicle_count: e.target.value })}
-                className="w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white"
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1">Avg Speed (km/h)</label>
+              <label className="block text-xs font-medium text-slate-700 mb-1">Speed (km/h)</label>
               <input
                 type="number"
                 min={0}
@@ -287,18 +284,18 @@ export function VehiclesView({ vehicles, zones, onRefresh, notify }) {
                 required
                 value={form.speed_kmh}
                 onChange={(e) => setForm({ ...form, speed_kmh: e.target.value })}
-                className="w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white"
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1">Assigned Zone</label>
+              <label className="block text-xs font-medium text-slate-700 mb-1">Zone</label>
               <select
                 value={form.zone_id}
                 onChange={(e) => setForm({ ...form, zone_id: Number(e.target.value) })}
-                className="w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white"
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800"
               >
                 {zones.map((z) => (
                   <option key={z.zone_id} value={z.zone_id}>{z.zone_name}</option>
@@ -306,11 +303,11 @@ export function VehiclesView({ vehicles, zones, onRefresh, notify }) {
               </select>
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1">Status</label>
+              <label className="block text-xs font-medium text-slate-700 mb-1">Status</label>
               <select
                 value={form.status}
                 onChange={(e) => setForm({ ...form, status: e.target.value })}
-                className="w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white"
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800"
               >
                 <option value="active">Active</option>
                 <option value="exited">Exited</option>
@@ -322,16 +319,16 @@ export function VehiclesView({ vehicles, zones, onRefresh, notify }) {
             <button
               type="button"
               onClick={() => setModalOpen(false)}
-              className="rounded-xl border border-slate-700 px-4 py-2 text-sm text-slate-300 hover:bg-slate-800 cursor-pointer"
+              className="rounded-lg border border-slate-300 px-4 py-2 text-sm text-slate-700 hover:bg-slate-100 cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="rounded-xl bg-cyan-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-cyan-400 disabled:opacity-50 cursor-pointer"
+              className="rounded-lg bg-[#C5ADC5] px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-[#b79bb7] disabled:opacity-50 cursor-pointer"
             >
-              {saving ? 'Saving...' : editing ? 'Save Changes' : 'Register Vehicle'}
+              {saving ? 'Saving...' : editing ? 'Save Changes' : 'Add Vehicle'}
             </button>
           </div>
         </form>

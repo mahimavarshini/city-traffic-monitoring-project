@@ -3,31 +3,8 @@
 @layer base {
   body {
     font-family: 'Inter', system-ui, -apple-system, sans-serif;
-    background:
-      radial-gradient(circle at 12% 10%, rgba(14, 165, 233, 0.12), transparent 36%),
-      radial-gradient(circle at 88% 12%, rgba(16, 185, 129, 0.08), transparent 32%),
-      #060b14;
+    background-color: #f8f9fc;
+    color: #1e293b;
     min-height: 100vh;
   }
-
-  .font-mono-num {
-    font-family: 'JetBrains Mono', monospace;
-    font-variant-numeric: tabular-nums;
-  }
-}
-
-/* Custom sleek scrollbar */
-::-webkit-scrollbar {
-  width: 7px;
-  height: 7px;
-}
-::-webkit-scrollbar-track {
-  background: rgba(15, 23, 42, 0.4);
-}
-::-webkit-scrollbar-thumb {
-  background: rgba(100, 116, 139, 0.45);
-  border-radius: 9999px;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: rgba(148, 163, 184, 0.7);
 }
