@@ -127,7 +127,7 @@ class SupabaseTrafficDAO(TrafficDAO):
         return row
 
     def create_accident(self, payload: dict[str, Any]) -> dict[str, Any]:
-        data = dict(payload)
+        data = {k: v for k, v in payload.items() if v is not None}
         data.setdefault("time", _utc_iso())
         res = self.client.table("accidents").insert(data).execute()
         row = res.data[0]
@@ -177,4 +177,26 @@ class SupabaseTrafficDAO(TrafficDAO):
         data = dict(payload)
         data.setdefault("generated_on", _utc_iso())
         res = self.client.table("reports").insert(data).execute()
+        return res.data[0]
+
+    # ---- Users (Auth) ----
+    def get_user_by_email(self, email: str) -> Optional[dict[str, Any]]:
+        res = (
+            self.client.table("users")
+            .select("*")
+            .eq("email", email.strip().lower())
+            .limit(1)
+            .execute()
+        )
+        return res.data[0] if res.data else None
+
+    def create_user(self, payload: dict[str, Any]) -> dict[str, Any]:
+        data = {
+            "name": payload["name"].strip(),
+            "email": payload["email"].strip().lower(),
+            "password_hash": payload["password_hash"],
+            "role": payload.get("role", "User"),
+            "created_at": _utc_iso(),
+        }
+        res = self.client.table("users").insert(data).execute()
         return res.data[0]

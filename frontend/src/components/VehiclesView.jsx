@@ -2,10 +2,13 @@ import React, { useMemo, useState } from 'react';
 import { Car, Edit3, Plus, Search, Trash2 } from 'lucide-react';
 import { api } from '../api/client';
 import { Card, Modal, StatusBadge, formatTimeAgo } from './ui';
+import { getText, translateZoneName } from '../i18n/translations';
 
 const VEHICLE_TYPES = ['Car', 'Bus', 'Truck', 'Motorcycle', 'EV', 'Emergency'];
 
-export function VehiclesView({ vehicles, zones, onRefresh, notify }) {
+export function VehiclesView({ vehicles, zones, isAdmin, language = 'en', onRefresh, notify }) {
+  const tv = getText(language).vehicles;
+  const fullT = getText(language);
   const [search, setSearch] = useState('');
   const [zoneFilter, setZoneFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
@@ -116,19 +119,25 @@ export function VehiclesView({ vehicles, zones, onRefresh, notify }) {
           <div>
             <h2 className="text-lg font-semibold text-slate-900 flex items-center gap-2">
               <Car className="h-5 w-5 text-slate-700" />
-              Vehicle Records
+              {tv.title}
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              Add, update, or remove vehicle entries. Zone traffic levels update automatically.
+              {isAdmin ? tv.adminSub : tv.userSub}
             </p>
           </div>
-          <button
-            onClick={openCreate}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#C5ADC5] px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-[#b79bb7] cursor-pointer"
-          >
-            <Plus className="h-4 w-4" />
-            Add Vehicle
-          </button>
+          {isAdmin ? (
+            <button
+              onClick={openCreate}
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#C5ADC5] px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-[#b79bb7] cursor-pointer"
+            >
+              <Plus className="h-4 w-4" />
+              {tv.addVehicle}
+            </button>
+          ) : (
+            <span className="rounded-full border border-[#B2B5E0] bg-[#B2B5E0]/20 px-3 py-1 text-xs font-medium text-slate-700">
+              {tv.viewOnly}
+            </span>
+          )}
         </div>
 
         <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-4">
@@ -137,7 +146,7 @@ export function VehiclesView({ vehicles, zones, onRefresh, notify }) {
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search license plate, type, or zone..."
+              placeholder={tv.searchPlaceholder}
               className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-9 pr-3 text-sm text-slate-800 placeholder-slate-400 focus:border-[#B2B5E0] focus:outline-none"
             />
           </div>
@@ -146,10 +155,10 @@ export function VehiclesView({ vehicles, zones, onRefresh, notify }) {
             onChange={(e) => setZoneFilter(e.target.value)}
             className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-[#B2B5E0] focus:outline-none"
           >
-            <option value="all">All Zones</option>
+            <option value="all">{tv.allZones}</option>
             {zones.map((z) => (
               <option key={z.zone_id} value={String(z.zone_id)}>
-                {z.zone_name}
+                {translateZoneName(z.zone_name, language)}
               </option>
             ))}
           </select>
@@ -158,9 +167,9 @@ export function VehiclesView({ vehicles, zones, onRefresh, notify }) {
             onChange={(e) => setStatusFilter(e.target.value)}
             className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-[#B2B5E0] focus:outline-none"
           >
-            <option value="all">All Statuses</option>
-            <option value="active">Active</option>
-            <option value="exited">Exited</option>
+            <option value="all">{tv.allStatuses}</option>
+            <option value="active">{tv.active}</option>
+            <option value="exited">{tv.exited}</option>
           </select>
         </div>
 
@@ -168,60 +177,64 @@ export function VehiclesView({ vehicles, zones, onRefresh, notify }) {
           <table className="w-full text-left text-sm">
             <thead>
               <tr className="border-b border-slate-200 bg-[#B2B5E0]/25 text-xs font-semibold uppercase text-slate-700">
-                <th className="py-2.5 px-3">License Plate</th>
-                <th className="py-2.5 px-3">Type</th>
-                <th className="py-2.5 px-3">Count</th>
-                <th className="py-2.5 px-3">Zone</th>
-                <th className="py-2.5 px-3">Speed</th>
-                <th className="py-2.5 px-3">Time</th>
-                <th className="py-2.5 px-3">Status</th>
-                <th className="py-2.5 px-3 text-right">Actions</th>
+                <th className="py-2.5 px-3">{tv.plate}</th>
+                <th className="py-2.5 px-3">{tv.type}</th>
+                <th className="py-2.5 px-3">{tv.count}</th>
+                <th className="py-2.5 px-3">{tv.zone}</th>
+                <th className="py-2.5 px-3">{tv.speed}</th>
+                <th className="py-2.5 px-3">{tv.time}</th>
+                <th className="py-2.5 px-3">{tv.status}</th>
+                {isAdmin && <th className="py-2.5 px-3 text-right">{tv.actions}</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200">
               {filtered.map((v) => (
                 <tr key={v.vehicle_id} className="hover:bg-slate-50">
                   <td className="py-2.5 px-3 font-medium text-slate-900">{v.license_plate}</td>
-                  <td className="py-2.5 px-3 text-slate-700">{v.vehicle_type}</td>
+                  <td className="py-2.5 px-3 text-slate-700">{fullT.vehicleTypes?.[v.vehicle_type] || v.vehicle_type}</td>
                   <td className="py-2.5 px-3 text-slate-700">{v.vehicle_count}</td>
-                  <td className="py-2.5 px-3 text-slate-700">{v.zone_name || `Zone #${v.zone_id}`}</td>
+                  <td className="py-2.5 px-3 text-slate-700">
+                    {translateZoneName(v.zone_name, language) || `Zone #${v.zone_id}`}
+                  </td>
                   <td className="py-2.5 px-3 text-slate-700">{v.speed_kmh} km/h</td>
                   <td className="py-2.5 px-3 text-xs text-slate-500">{formatTimeAgo(v.entry_time)}</td>
                   <td className="py-2.5 px-3">
-                    <StatusBadge level={v.status} />
+                    <StatusBadge level={v.status} lang={language} />
                   </td>
-                  <td className="py-2.5 px-3 text-right">
-                    <div className="inline-flex items-center gap-1.5">
-                      {v.status === 'active' && (
+                  {isAdmin && (
+                    <td className="py-2.5 px-3 text-right">
+                      <div className="inline-flex items-center gap-1.5">
+                        {v.status === 'active' && (
+                          <button
+                            onClick={() => handleMarkExited(v)}
+                            className="rounded border border-slate-300 bg-white px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 cursor-pointer"
+                          >
+                            {tv.markExited}
+                          </button>
+                        )}
                         <button
-                          onClick={() => handleMarkExited(v)}
-                          className="rounded border border-slate-300 bg-white px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 cursor-pointer"
+                          onClick={() => openEdit(v)}
+                          title="Edit"
+                          className="rounded border border-slate-300 bg-white p-1.5 text-slate-600 hover:bg-slate-100 hover:text-slate-900 cursor-pointer"
                         >
-                          Mark Exited
+                          <Edit3 className="h-3.5 w-3.5" />
                         </button>
-                      )}
-                      <button
-                        onClick={() => openEdit(v)}
-                        title="Edit"
-                        className="rounded border border-slate-300 bg-white p-1.5 text-slate-600 hover:bg-slate-100 hover:text-slate-900 cursor-pointer"
-                      >
-                        <Edit3 className="h-3.5 w-3.5" />
-                      </button>
-                      <button
-                        onClick={() => handleDelete(v)}
-                        title="Delete"
-                        className="rounded border border-rose-200 bg-rose-50 p-1.5 text-rose-600 hover:bg-rose-100 cursor-pointer"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                  </td>
+                        <button
+                          onClick={() => handleDelete(v)}
+                          title="Delete"
+                          className="rounded border border-rose-200 bg-rose-50 p-1.5 text-rose-600 hover:bg-rose-100 cursor-pointer"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </td>
+                  )}
                 </tr>
               ))}
               {filtered.length === 0 && (
                 <tr>
-                  <td colSpan={8} className="py-8 text-center text-slate-500">
-                    No vehicle records match your search.
+                  <td colSpan={isAdmin ? 8 : 7} className="py-8 text-center text-slate-500">
+                    {tv.empty}
                   </td>
                 </tr>
               )}

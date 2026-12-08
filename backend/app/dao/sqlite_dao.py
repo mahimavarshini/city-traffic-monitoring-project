@@ -72,7 +72,8 @@ class SQLiteTrafficDAO(TrafficDAO):
                     reported_by TEXT NOT NULL,
                     zone_id INTEGER REFERENCES zones(zone_id) ON DELETE SET NULL,
                     status TEXT NOT NULL DEFAULT 'Active',
-                    description TEXT NOT NULL DEFAULT ''
+                    description TEXT NOT NULL DEFAULT '',
+                    photo_url TEXT
                 );
 
                 CREATE TABLE IF NOT EXISTS congestion (
@@ -93,11 +94,42 @@ class SQLiteTrafficDAO(TrafficDAO):
                     content TEXT NOT NULL,
                     summary_metrics TEXT NOT NULL DEFAULT '{}'
                 );
+
+                CREATE TABLE IF NOT EXISTS users (
+                    user_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    name TEXT NOT NULL,
+                    email TEXT NOT NULL UNIQUE,
+                    password_hash TEXT NOT NULL,
+                    role TEXT NOT NULL DEFAULT 'User',
+                    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+                );
                 """
             )
+            acc_cols = {r[1] for r in conn.execute("PRAGMA table_info(accidents)").fetchall()}
+            if "photo_url" not in acc_cols:
+                try:
+                    conn.execute("ALTER TABLE accidents ADD COLUMN photo_url TEXT")
+                except sqlite3.OperationalError:
+                    pass  # Concurrent request already added column
 
     def _seed_if_empty(self) -> None:
+        from app.services.auth_service import hash_password
+
         with self._connect() as conn:
+            authority_accounts = [
+                ("Karunakar", "karunakar@vjdtraffic.gov"),
+                ("Bulli Raju", "bulliraju@vjdtraffic.gov"),
+                ("Yasaswi", "yasaswi@vjdtraffic.gov"),
+                ("Vignesh", "vignesh@vjdtraffic.gov"),
+                ("Mayank", "mayank@vjdtraffic.gov"),
+            ]
+            default_pw_hash = hash_password("traffic123")
+            now_iso = _utc_iso()
+            conn.executemany(
+                "INSERT OR IGNORE INTO users (name, email, password_hash, role, created_at) VALUES (?, ?, ?, ?, ?)",
+                [(name, email, default_pw_hash, "Admin", now_iso) for name, email in authority_accounts],
+            )
+
             count = conn.execute("SELECT COUNT(*) FROM zones").fetchone()[0]
             if count > 0:
                 return
@@ -390,8 +422,8 @@ class SQLiteTrafficDAO(TrafficDAO):
         with self._connect() as conn:
             cur = conn.execute(
                 """
-                INSERT INTO accidents (location, severity, time, reported_by, zone_id, status, description)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO accidents (location, severity, time, reported_by, zone_id, status, description, photo_url)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     payload["location"],
@@ -401,6 +433,7 @@ class SQLiteTrafficDAO(TrafficDAO):
                     payload.get("zone_id"),
                     payload.get("status", "Active"),
                     payload.get("description", ""),
+                    payload.get("photo_url") or None,
                 ),
             )
             new_id = cur.lastrowid
@@ -505,3 +538,29 @@ class SQLiteTrafficDAO(TrafficDAO):
             d = dict(row)
             d["summary_metrics"] = payload.get("summary_metrics", {})
             return d
+
+    # ---- Users (Auth) ----
+    def get_user_by_email(self, email: str) -> Optional[dict[str, Any]]:
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT * FROM users WHERE LOWER(email) = LOWER(?)",
+                (email.strip(),),
+            ).fetchone()
+            return dict(row) if row else None
+
+    def create_user(self, payload: dict[str, Any]) -> dict[str, Any]:
+        created_at = _utc_iso()
+        with self._connect() as conn:
+            cur = conn.execute(
+                "INSERT INTO users (name, email, password_hash, role, created_at) VALUES (?, ?, ?, ?, ?)",
+                (
+                    payload["name"].strip(),
+                    payload["email"].strip().lower(),
+                    payload["password_hash"],
+                    payload.get("role", "User"),
+                    created_at,
+                ),
+            )
+            new_id = cur.lastrowid
+            row = conn.execute("SELECT * FROM users WHERE user_id = ?", (new_id,)).fetchone()
+            return dict(row)

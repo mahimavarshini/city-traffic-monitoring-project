@@ -1,5 +1,6 @@
 import heapq
 import math
+import re
 from datetime import datetime, timezone
 from typing import Any
 
@@ -168,7 +169,13 @@ class TrafficAIEngine:
             "new_congestion_score": new_score,
         }
 
-    def recommend_route(self, origin_id: int, destination_id: int, priority: str = "fastest") -> dict[str, Any]:
+    def recommend_route(
+        self,
+        origin_id: int,
+        destination_id: int,
+        priority: str = "fastest",
+        language: str = "en",
+    ) -> dict[str, Any]:
         """Compute optimal and alternate routes between city zones using weighted Dijkstra."""
         zones = {z["zone_id"]: z for z in self.service.get_zone_live_statuses()}
         if origin_id not in zones or destination_id not in zones:
@@ -234,14 +241,37 @@ class TrafficAIEngine:
         saved = round(max(0.0, alt_min - est_min), 1)
 
         bottlenecks = [zones[zid]["zone_name"] for zid in zones if zones[zid]["congestion_score"] >= 75 and zid not in best_path]
-        advisory = (
-            f"Recommended '{priority}' corridor clears {zones[origin_id]['zone_name']} → {zones[destination_id]['zone_name']} "
-            f"in ~{est_min} min (saving {saved} min vs alternate). "
-        )
-        if bottlenecks:
-            advisory += f"Successfully bypasses heavy congestion in {', '.join(bottlenecks[:2])}."
+        orig_name = zones[origin_id]["zone_name"]
+        dest_name = zones[destination_id]["zone_name"]
+        if language == "te":
+            advisory = (
+                f"{orig_name} నుండి {dest_name} కు సూచించిన మార్గం సుమారు ~{est_min} నిమిషాల్లో చేరుతుంది "
+                f"(ప్రత్యామ్నాయ మార్గం కంటే {saved} నిమిషాలు ఆదా). "
+            )
+            advisory += (
+                f"అధిక ట్రాఫిక్ ఉన్న {', '.join(bottlenecks[:2])} ప్రాంతాలను తప్పించుకుంటుంది."
+                if bottlenecks
+                else "అన్ని మార్గాల్లో ట్రాఫిక్ సాధారణంగా ఉంది."
+            )
+        elif language == "hi":
+            advisory = (
+                f"{orig_name} से {dest_name} के लिए सुझाया गया मार्ग लगभग ~{est_min} मिनट में पहुँचता है "
+                f"(वैकल्पिक रास्ते से {saved} मिनट की बचत)। "
+            )
+            advisory += (
+                f"यह भारी भीड़ वाले {', '.join(bottlenecks[:2])} क्षेत्रों से बचता है।"
+                if bottlenecks
+                else "सभी मार्गों पर यातायात सामान्य स्थिति में है।"
+            )
         else:
-            advisory += "All segments currently operating within safe flow thresholds."
+            advisory = (
+                f"Recommended '{priority}' corridor clears {orig_name} → {dest_name} "
+                f"in ~{est_min} min (saving {saved} min vs alternate). "
+            )
+            if bottlenecks:
+                advisory += f"Successfully bypasses heavy congestion in {', '.join(bottlenecks[:2])}."
+            else:
+                advisory += "All segments currently operating within safe flow thresholds."
 
         return {
             "origin": zones[origin_id]["zone_name"],
@@ -254,8 +284,31 @@ class TrafficAIEngine:
             "advisory": advisory,
         }
 
-    async def ask_copilot(self, question: str) -> dict[str, Any]:
-        """Answer operator questions grounded in real-time DB state (Gemini optional, local AI fallback)."""
+    async def ask_copilot(self, question: str, language: str = "en") -> dict[str, Any]:
+        """Answer operator questions in English, Telugu, or Hindi grounded in real-time DB state."""
+        q_raw = (question or "").strip()
+        q_lower = q_raw.lower()
+
+        abusive_pattern = re.compile(
+            r"\b(fuck|shit|bitch|bastard|idiot|stupid|dumb|fool|asshole|bullshit|damn|crap|wtf|bc|mc|behenchod|madarchod|chutiya|kamina|harami|kutte|gadha|pagal|bewakoof|yedhava|vedhava|pichoda|donga|lanja|modda|puka)\b"
+            r"|(?:తెలివిలేని|పిచ్చి|ఎదవ|దొంగ|పాగల్|బూతులు|पागल|बेवकूफ|गधा|कमीना|कुत्ते|साले)"
+        )
+        domain_words = (
+            "traffic", "zone", "zones", "road", "roads", "route", "path", "way", "drive",
+            "vehicle", "vehicles", "car", "cars", "bus", "truck", "bike", "motorcycle", "ev",
+            "accident", "accidents", "crash", "incident", "alert", "alerts", "jam", "congestion",
+            "heavy", "heaviest", "slow", "fast", "fastest", "safest", "speed", "signal", "signals",
+            "light", "lights", "timing", "cycle", "forecast", "predict", "report", "reports",
+            "vijayawada", "benz", "pnbs", "varadhi", "kanaka", "patamata", "autonagar", "airport",
+            "gannavaram", "besant", "eluru", "police", "patrol", "ambulance", "emergency", "city",
+            "busy", "rush", "delay", "wait", "waiting", "divert", "detour", "status", "overview",
+            "hi", "hello", "hey", "namaste",
+            "ట్రాఫిక్", "వాహన", "ప్రమాద", "యాక్సిడెంట్", "సిగ్నల్", "దారి", "మార్గం", "రద్దీ",
+            "బెంజ్", "వారధి", "పటమట", "బస్సు", "విజయవాడ", "వేగం", "అంబులెన్స్", "నివేదిక", "హలో",
+            "ट्रैफ़िक", "ट्रैफिक", "जाम", "दुर्घटना", "हादसा", "सिग्नल", "रास्ता", "मार्ग", "वाहन",
+            "गाड़ी", "रफ़्तार", "बेंज़", "वारधी", "पटमटा", "विजयवाड़ा", "रिपोर्ट", "भीड़", "रूट", "नमस्ते",
+        )
+
         overview = self.service.get_dashboard_overview()
         predictions = self.predict_zones()
         zones = overview["zones"]
@@ -275,21 +328,86 @@ class TrafficAIEngine:
             },
         ]
 
+        # 1. Playful Abusive / Angry Language Guardrail ("Sakkaga adugu guru!")
+        if abusive_pattern.search(q_lower):
+            if language == "te":
+                msg = "😜 సక్కగా అడుగు గురూ! నేను నీ చుట్టాన్నా అంత కోపంగా అడుగుతున్నావ్? కూల్ అయ్యి విజయవాడ ట్రాఫిక్ గురించి అడుగు!"
+                actions = ["ఉదాహరణ: 'ఇప్పుడు ఏ ప్రాంతంలో ట్రాఫిక్ ఎక్కువగా ఉంది?' అని అడగండి."]
+            elif language == "hi":
+                msg = "😜 अरे ठीक से पूछो गुरु! क्या मैं तुम्हारा रिश्तेदार हूँ जो इतने गुस्से में पूछ रहे हो? शांत होकर विजयवाड़ा ट्रैफ़िक के बारे में पूछो!"
+                actions = ["उदाहरण: 'अभी किस क्षेत्र में सबसे ज्यादा ट्रैफ़िक है?' पूछें।"]
+            else:
+                msg = "😜 Sakkaga adugu guru! Hey, ask properly boss — am I your relative that you're shouting like that? Chill and ask nicely about Vijayawada traffic!"
+                actions = ["Try asking: 'Which zone has the heaviest traffic right now?'"]
+            return {
+                "answer": msg,
+                "engine": "smart-traffic-ml",
+                "key_metrics": key_metrics,
+                "recommended_actions": actions,
+            }
+
+        # 2. Funny Off-Topic / Non-Traffic Note (Shopping mall, movies, biryani, etc.)
+        if not any(w in q_lower for w in domain_words):
+            if language == "te":
+                msg = "🤣 అరే గురూ! నేను ట్రాఫిక్ AI ని, షాపింగ్ మాల్ లేదా స్విగ్గీ గైడ్ కాదు! దారిలో ట్రాఫిక్ ఉందా లేదా అని అడుగు!"
+                actions = ["విజయవాడ ట్రాఫిక్, ప్రమాదాలు, సిగ్నల్స్ లేదా దారుల గురించి అడగండి."]
+            elif language == "hi":
+                msg = "🤣 अरे भाई, मैं ट्रैफ़िक AI हूँ, शॉपिंग मॉल या ज़ोमैटो गाइड नहीं! मॉल का नहीं, रास्ते और जाम का हाल पूछो!"
+                actions = ["विजयवाड़ा ट्रैफ़िक, सिग्नल, दुर्घटना या रास्ते के बारे में पूछें।"]
+            else:
+                msg = "🤣 Hey boss, I'm a Traffic AI, not Zomato or Google Shopping! Ask me where the jam is, not where the shopping mall or movie is!"
+                actions = ["Ask about Vijayawada traffic, accidents, signals, or routes."]
+            return {
+                "answer": msg,
+                "engine": "smart-traffic-ml",
+                "key_metrics": key_metrics,
+                "recommended_actions": actions,
+            }
+
         recommended_actions: list[str] = []
         if worst_zone:
             pred = next((p for p in predictions if p["zone_id"] == worst_zone["zone_id"]), None)
             if pred and pred["recommended_signal_cycle_sec"] != pred["current_signal_cycle_sec"]:
-                recommended_actions.append(
-                    f"Adjust {worst_zone['zone_name']} signal cycle to {pred['recommended_signal_cycle_sec']}s (est. -{pred['estimated_delay_reduction_pct']}% delay)."
-                )
+                if language == "te":
+                    recommended_actions.append(
+                        f"{worst_zone['zone_name']} సిగ్నల్ టైమింగ్‌ను {pred['recommended_signal_cycle_sec']} సెకన్లకు మార్చండి."
+                    )
+                elif language == "hi":
+                    recommended_actions.append(
+                        f"{worst_zone['zone_name']} का सिग्नल समय {pred['recommended_signal_cycle_sec']} सेकंड पर सेट करें।"
+                    )
+                else:
+                    recommended_actions.append(
+                        f"Adjust {worst_zone['zone_name']} signal cycle to {pred['recommended_signal_cycle_sec']}s (est. -{pred['estimated_delay_reduction_pct']}% delay)."
+                    )
         for acc in active_accidents[:2]:
-            recommended_actions.append(
-                f"Dispatch response team to {acc['location']} ({acc['severity']} severity, status: {acc['status']})."
-            )
+            if language == "te":
+                recommended_actions.append(
+                    f"{acc['location']} వద్ద ట్రాఫిక్ స్పందన బృందాన్ని పంపండి ({acc['severity']} తీవ్రత)."
+                )
+            elif language == "hi":
+                recommended_actions.append(
+                    f"{acc['location']} पर सहायता दल भेजें ({acc['severity']} गंभीरता)।"
+                )
+            else:
+                recommended_actions.append(
+                    f"Dispatch response team to {acc['location']} ({acc['severity']} severity, status: {acc['status']})."
+                )
         if worst_zone and best_zone and worst_zone["zone_id"] != best_zone["zone_id"]:
-            recommended_actions.append(
-                f"Divert overflow traffic from {worst_zone['zone_name']} toward {best_zone['zone_name']} ({best_zone['avg_speed_kmh']} km/h)."
-            )
+            if language == "te":
+                recommended_actions.append(
+                    f"{worst_zone['zone_name']} నుండి ట్రాఫిక్‌ను {best_zone['zone_name']} వైపు మళ్లించండి ({best_zone['avg_speed_kmh']} km/h)."
+                )
+            elif language == "hi":
+                recommended_actions.append(
+                    f"{worst_zone['zone_name']} से ट्रैफ़िक को {best_zone['zone_name']} की ओर मोड़ें ({best_zone['avg_speed_kmh']} km/h)।"
+                )
+            else:
+                recommended_actions.append(
+                    f"Divert overflow traffic from {worst_zone['zone_name']} toward {best_zone['zone_name']} ({best_zone['avg_speed_kmh']} km/h)."
+                )
+
+        lang_name = {"te": "Telugu (తెలుగు)", "hi": "Hindi (हिन्दी)"}.get(language, "English")
 
         # Try Gemini API if user configured GEMINI_API_KEY
         if self.settings.gemini_api_key.strip():
@@ -308,8 +426,8 @@ class TrafficAIEngine:
                             "parts": [
                                 {
                                     "text": (
-                                        "You are an AI Traffic Command Copilot for a City Traffic Monitoring System. "
-                                        "Answer concisely using ONLY the provided live telemetry.\n\n"
+                                        "You are an AI Traffic Command Copilot for a Vijayawada City Traffic Monitoring System. "
+                                        f"Answer concisely in {lang_name} using ONLY the provided live telemetry.\n\n"
                                         f"{context_summary}\n\nOperator Question: {question}"
                                     )
                                 }
@@ -331,52 +449,101 @@ class TrafficAIEngine:
             except Exception:
                 pass  # Seamlessly fall back to built-in analytical AI engine
 
-        # Built-in Deterministic Smart Traffic AI Synthesis
+        # Built-in Deterministic Smart Traffic AI Synthesis (EN / TE / HI)
         q = question.lower()
-        if any(w in q for w in ("accident", "crash", "incident", "emergency", "safety")):
+        is_accident_q = any(
+            w in q
+            for w in ("accident", "crash", "incident", "emergency", "safety", "ప్రమాద", "యాక్సిడెంట్", "దుర్ఘటన", "दुर्घटना", "हादसा", "एक्सीडेंट")
+        )
+        is_signal_q = any(
+            w in q
+            for w in ("signal", "light", "timing", "cycle", "optim", "సిగ్నల్", "టైమింగ్", "లైట్", "सिग्नल", "लाइट", "समय")
+        )
+        is_route_q = any(
+            w in q
+            for w in ("route", "divert", "detour", "bypass", "fastest", "రూట్", "దారి", "మార్గం", "रूट", "रास्ता", "मार्ग")
+        )
+
+        if is_accident_q:
             if active_accidents:
-                acc_desc = "; ".join(
-                    f"{a['location']} ({a['severity']}, {a['status']})" for a in active_accidents
-                )
-                answer = (
-                    f"There are currently {len(active_accidents)} active/responding traffic incidents: {acc_desc}. "
-                    f"Highest predicted incident risk over the next hour is {top_risk['zone_name']} at {top_risk['accident_risk_pct']}% risk."
-                    if top_risk
-                    else f"Active incidents: {acc_desc}."
-                )
+                acc_desc = "; ".join(f"{a['location']} ({a['severity']}, {a['status']})" for a in active_accidents)
+                if language == "te":
+                    answer = f"ప్రస్తుతం {len(active_accidents)} యాక్టివ్ రోడ్డు ప్రమాదం(లు) నమోదయ్యాయి: {acc_desc}."
+                    if top_risk:
+                        answer += f" వచ్చే గంటలో {top_risk['zone_name']} లో ప్రమాద సూచన {top_risk['accident_risk_pct']}% ఉంది."
+                elif language == "hi":
+                    answer = f"अभी {len(active_accidents)} सक्रिय सड़क दुर्घटना(एँ) दर्ज हैं: {acc_desc}।"
+                    if top_risk:
+                        answer += f" अगले 1 घंटे में {top_risk['zone_name']} में जोखिम {top_risk['accident_risk_pct']}% है।"
+                else:
+                    answer = (
+                        f"There are currently {len(active_accidents)} active/responding traffic incidents: {acc_desc}. "
+                        f"Highest predicted incident risk over the next hour is {top_risk['zone_name']} at {top_risk['accident_risk_pct']}% risk."
+                        if top_risk
+                        else f"Active incidents: {acc_desc}."
+                    )
             else:
-                answer = "All reported accidents are currently marked Resolved. Citywide incident risk remains within normal bounds."
-        elif any(w in q for w in ("signal", "light", "timing", "cycle", "optim")):
+                if language == "te":
+                    answer = "ప్రస్తుతం నమోదైన అన్ని ప్రమాదాలు పరిష్కరించబడ్డాయి. విజయవాడ రహదారులపై పరిస్థితి సాధారణంగా ఉంది."
+                elif language == "hi":
+                    answer = "सभी दर्ज दुर्घटनाएँ सुलझा ली गई हैं। शहर की सड़कों पर स्थिति सामान्य है।"
+                else:
+                    answer = "All reported accidents are currently marked Resolved. Citywide incident risk remains within normal bounds."
+        elif is_signal_q:
             to_tune = [p for p in predictions if p["recommended_signal_cycle_sec"] != p["current_signal_cycle_sec"]]
             if to_tune:
                 tune_str = "; ".join(
-                    f"{p['zone_name']}: {p['current_signal_cycle_sec']}s → {p['recommended_signal_cycle_sec']}s (-{p['estimated_delay_reduction_pct']}% delay)"
+                    f"{p['zone_name']}: {p['current_signal_cycle_sec']}s → {p['recommended_signal_cycle_sec']}s"
                     for p in to_tune[:3]
                 )
-                answer = f"AI Signal Optimizer identified {len(to_tune)} zone(s) needing cycle adjustments: {tune_str}."
+                if language == "te":
+                    answer = f"{len(to_tune)} జంక్షన్(ల) వద్ద సిగ్నల్ టైమింగ్ మార్పు అవసరం: {tune_str}."
+                elif language == "hi":
+                    answer = f"{len(to_tune)} चौराहों पर सिग्नल समय बदलने की सलाह दी जाती है: {tune_str}।"
+                else:
+                    answer = f"AI Signal Optimizer identified {len(to_tune)} zone(s) needing cycle adjustments: {tune_str}."
             else:
-                answer = "All zone traffic signal cycles are currently balanced with projected 1-hour demand."
-        elif any(w in q for w in ("route", "divert", "detour", "bypass", "fastest")):
+                if language == "te":
+                    answer = "అన్ని విజయవాడ సిగ్నల్ టైమింగ్‌లు ప్రస్తుతం సరిగ్గా ఉన్నాయి."
+                elif language == "hi":
+                    answer = "सभी चौराहों के ट्रैफ़िक सिग्नल समय अभी संतुलित हैं।"
+                else:
+                    answer = "All zone traffic signal cycles are currently balanced with projected 1-hour demand."
+        elif is_route_q:
             if worst_zone and best_zone:
-                route = self.recommend_route(worst_zone["zone_id"], best_zone["zone_id"], "fastest")
-                answer = (
-                    f"To relieve {worst_zone['zone_name']} ({worst_zone['congestion_score']}/100 congestion), "
-                    f"{route['advisory']}"
-                )
+                route = self.recommend_route(worst_zone["zone_id"], best_zone["zone_id"], "fastest", language)
+                answer = route["advisory"]
             else:
                 answer = "Insufficient zone graph data to compute diversion routes."
         else:
             high_zones = [z for z in zones if z["congestion_score"] >= 60]
-            high_list = ", ".join(f"{z['zone_name']} ({z['congestion_score']}/100)" for z in high_zones) or "None"
-            answer = (
-                f"Live City Telemetry Summary: {overview['total_active_vehicles']} active vehicles moving at an average of "
-                f"{overview['avg_city_speed_kmh']} km/h (citywide congestion index {overview['avg_congestion_score']}/100). "
-                f"High/Severe zones: {high_list}. "
-                f"1-Hour AI Forecast flags {predictions[0]['zone_name']} at {predictions[0]['predicted_1h_score']}/100 "
-                f"({predictions[0]['trend']} trend)."
-                if predictions
-                else "Monitoring active."
-            )
+            high_list = ", ".join(f"{z['zone_name']} ({z['congestion_score']}/100)" for z in high_zones) or ("లేవు" if language == "te" else "कोई नहीं" if language == "hi" else "None")
+            if language == "te":
+                answer = (
+                    f"విజయవాడ లైవ్ ట్రాఫిక్ సమాచారం: మొత్తం {overview['total_active_vehicles']} వాహనాలు సగటున "
+                    f"{overview['avg_city_speed_kmh']} km/h వేగంతో ప్రయాణిస్తున్నాయి. "
+                    f"అధిక రద్దీ ప్రాంతాలు: {high_list}."
+                )
+                if predictions:
+                    answer += f" వచ్చే గంట అంచనా ప్రకారం {predictions[0]['zone_name']} రద్దీ {predictions[0]['predicted_1h_score']}/100 గా ఉండవచ్చు."
+            elif language == "hi":
+                answer = (
+                    f"विजयवाड़ा लाइव ट्रैफ़िक जानकारी: अभी {overview['total_active_vehicles']} वाहन औसतन "
+                    f"{overview['avg_city_speed_kmh']} km/h की रफ़्तार से चल रहे हैं। "
+                    f"ज्यादा भीड़ वाले क्षेत्र: {high_list}।"
+                )
+                if predictions:
+                    answer += f" अगले 1 घंटे का अनुमान: {predictions[0]['zone_name']} का स्कोर {predictions[0]['predicted_1h_score']}/100 रह सकता है।"
+            else:
+                answer = (
+                    f"Live City Telemetry Summary: {overview['total_active_vehicles']} active vehicles moving at an average of "
+                    f"{overview['avg_city_speed_kmh']} km/h (citywide congestion index {overview['avg_congestion_score']}/100). "
+                    f"High/Severe zones: {high_list}. "
+                    f"1-Hour AI Forecast flags {predictions[0]['zone_name']} at {predictions[0]['predicted_1h_score']}/100 "
+                    f"({predictions[0]['trend']} trend)."
+                    if predictions
+                    else "Monitoring active."
+                )
 
         return {
             "answer": answer,

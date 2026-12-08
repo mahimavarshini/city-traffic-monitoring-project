@@ -11,6 +11,8 @@ class Settings(BaseSettings):
 
     app_name: str = "City Traffic Monitoring System"
     app_env: str = "development"
+    app_secret: str = "vjd-city-traffic-secret-key-2026"
+    authority_passcode: str = "VJD-AUTH-2026"
     supabase_url: str = ""
     supabase_key: str = ""
     gemini_api_key: str = ""

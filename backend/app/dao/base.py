@@ -72,3 +72,10 @@ class TrafficDAO(ABC):
 
     @abstractmethod
     def create_report(self, payload: dict[str, Any]) -> dict[str, Any]: ...
+
+    # ---- Users (Auth) ----
+    @abstractmethod
+    def get_user_by_email(self, email: str) -> Optional[dict[str, Any]]: ...
+
+    @abstractmethod
+    def create_user(self, payload: dict[str, Any]) -> dict[str, Any]: ...

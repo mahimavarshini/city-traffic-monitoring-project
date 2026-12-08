@@ -98,6 +98,7 @@ class AccidentCreate(BaseModel):
     zone_id: Optional[int] = None
     status: AccidentStatus = "Active"
     description: str = ""
+    photo_url: Optional[str] = Field(None, max_length=350000)
     time: Optional[str] = None
 
 
@@ -108,6 +109,7 @@ class AccidentUpdate(BaseModel):
     zone_id: Optional[int] = None
     status: Optional[AccidentStatus] = None
     description: Optional[str] = None
+    photo_url: Optional[str] = Field(None, max_length=350000)
 
 
 class AccidentOut(BaseModel):
@@ -120,6 +122,7 @@ class AccidentOut(BaseModel):
     zone_name: Optional[str] = None
     status: str
     description: str = ""
+    photo_url: Optional[str] = None
 
 
 class CongestionCreate(BaseModel):
@@ -178,6 +181,7 @@ class AIRouteRequest(BaseModel):
     origin_zone_id: int
     destination_zone_id: int
     priority: Literal["fastest", "safest", "freight"] = "fastest"
+    language: Literal["en", "te", "hi"] = "en"
 
 
 class AIRouteStep(BaseModel):
@@ -202,6 +206,7 @@ class AIRouteResponse(BaseModel):
 
 class AIChatRequest(BaseModel):
     question: str = Field(..., min_length=2, max_length=600)
+    language: Literal["en", "te", "hi"] = "en"
 
 
 class AIChatResponse(BaseModel):
@@ -233,3 +238,29 @@ class SystemStatus(BaseModel):
     supabase_configured: bool
     ai_engine_mode: Literal["gemini_hybrid", "smart_traffic_ml"]
     architecture: str = "3-Tier (React -> FastAPI -> Supabase/DAO)"
+
+
+class UserRegisterRequest(BaseModel):
+    name: str = Field(..., min_length=2, max_length=100)
+    email: str = Field(..., min_length=5, max_length=160)
+    password: str = Field(..., min_length=6, max_length=120)
+    account_type: Literal["commuter", "authority"] = "commuter"
+    authority_code: str = ""
+
+
+class UserLoginRequest(BaseModel):
+    email: str = Field(..., min_length=5, max_length=160)
+    password: str = Field(..., min_length=1, max_length=120)
+
+
+class UserOut(BaseModel):
+    user_id: int
+    name: str
+    email: str
+    role: str = "User"
+    created_at: Optional[str] = None
+
+
+class AuthResponse(BaseModel):
+    token: str
+    user: UserOut

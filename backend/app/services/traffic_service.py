@@ -12,6 +12,15 @@ SEVERITY_PENALTY = {
     "Critical": 38,
 }
 
+# Shared runtime Emergency Green Corridor state (Varadhi -> PNBS -> Benz Circle -> Airport Rd)
+_GREEN_CORRIDOR_STATE: dict[str, Any] = {
+    "active": False,
+    "corridor_name": "Kanaka Durga Varadhi -> PNBS -> Benz Circle -> Airport Rd",
+    "zone_ids": [3, 2, 1, 5],
+    "activated_by": None,
+    "activated_at": None,
+}
+
 
 def classify_congestion_level(score: int) -> str:
     if score >= 80:
@@ -225,6 +234,46 @@ class TrafficService:
             )
             updated_snapshots.append(snap)
         return updated_snapshots
+
+    def simulate_peak_surge(self) -> list[dict[str, Any]]:
+        """Simulate a rush-hour traffic surge across Vijayawada core junctions."""
+        zone_statuses = self.get_zone_live_statuses()
+        updated_snapshots: list[dict[str, Any]] = []
+        for z in zone_statuses:
+            surge = 16 if z["zone_id"] in (1, 2, 3, 6) else 9
+            new_score = max(15, min(97, z["congestion_score"] + surge))
+            new_speed = round(max(9.0, z["avg_speed_kmh"] - (surge * 0.45)), 1)
+            new_vol = z["active_vehicles"] + (18 if z["zone_id"] in (1, 2, 3) else 8)
+            snap = self.dao.create_congestion(
+                {
+                    "zone_id": z["zone_id"],
+                    "level": classify_congestion_level(new_score),
+                    "congestion_score": new_score,
+                    "avg_speed_kmh": new_speed,
+                    "vehicle_volume": new_vol,
+                    "timestamp": datetime.now(timezone.utc).isoformat(),
+                }
+            )
+            updated_snapshots.append(snap)
+        return updated_snapshots
+
+    def get_green_corridor_status(self) -> dict[str, Any]:
+        return dict(_GREEN_CORRIDOR_STATE)
+
+    def toggle_green_corridor(self, actor_name: str, active: Optional[bool] = None) -> dict[str, Any]:
+        next_active = (not _GREEN_CORRIDOR_STATE["active"]) if active is None else bool(active)
+        _GREEN_CORRIDOR_STATE["active"] = next_active
+        _GREEN_CORRIDOR_STATE["activated_by"] = actor_name if next_active else None
+        _GREEN_CORRIDOR_STATE["activated_at"] = (
+            datetime.now(timezone.utc).isoformat() if next_active else None
+        )
+        # Prioritize green signal cycles on corridor junctions (Varadhi, PNBS, Benz Circle, Airport Rd)
+        for zid in _GREEN_CORRIDOR_STATE["zone_ids"]:
+            zone = self.dao.get_zone(zid)
+            if zone:
+                target_cycle = 35 if next_active else 60
+                self.dao.update_zone(zid, {"signal_cycle_sec": target_cycle})
+        return dict(_GREEN_CORRIDOR_STATE)
 
     def generate_report(self, report_type: str, generated_by: str, zone_id: Optional[int] = None) -> dict[str, Any]:
         overview = self.get_dashboard_overview()

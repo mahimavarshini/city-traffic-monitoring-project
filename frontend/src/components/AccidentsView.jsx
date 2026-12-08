@@ -1,16 +1,38 @@
-import React, { useMemo, useState } from 'react';
-import { AlertTriangle, Edit3, Plus, Trash2 } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { AlertTriangle, Camera, Edit3, Image as ImageIcon, Plus, Trash2, Upload, X } from 'lucide-react';
 import { api } from '../api/client';
 import { Card, Modal, StatusBadge, formatTimeAgo } from './ui';
+import { getText, translateZoneName } from '../i18n/translations';
 
 const SEVERITIES = ['Low', 'Medium', 'High', 'Critical'];
 const STATUSES = ['Active', 'Responding', 'Resolved'];
 
-export function AccidentsView({ accidents, zones, onRefresh, notify }) {
+function compressImageElement(img, maxDim = 720, quality = 0.74) {
+  const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
+  const w = Math.max(1, Math.round((img.width || 640) * scale));
+  const h = Math.max(1, Math.round((img.height || 480) * scale));
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(img, 0, 0, w, h);
+  return canvas.toDataURL('image/jpeg', quality);
+}
+
+export function AccidentsView({ accidents, zones, isAdmin, language = 'en', onRefresh, notify }) {
+  const ta = getText(language).accidents;
+  const fullT = getText(language);
+
   const [statusFilter, setStatusFilter] = useState('all');
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [saving, setSaving] = useState(false);
+  const [previewPhoto, setPreviewPhoto] = useState(null);
+
+  const [cameraOpen, setCameraOpen] = useState(false);
+  const videoRef = useRef(null);
+  const streamRef = useRef(null);
+  const fileInputRef = useRef(null);
 
   const [form, setForm] = useState({
     location: '',
@@ -19,13 +41,27 @@ export function AccidentsView({ accidents, zones, onRefresh, notify }) {
     zone_id: zones[0]?.zone_id || 1,
     status: 'Active',
     description: '',
+    photo_url: '',
   });
+
+  const stopCamera = () => {
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((tr) => tr.stop());
+      streamRef.current = null;
+    }
+    setCameraOpen(false);
+  };
+
+  useEffect(() => {
+    return () => stopCamera();
+  }, []);
 
   const filtered = useMemo(() => {
     return accidents.filter((a) => statusFilter === 'all' || a.status === statusFilter);
   }, [accidents, statusFilter]);
 
   const openCreate = () => {
+    stopCamera();
     setEditing(null);
     setForm({
       location: '',
@@ -34,11 +70,13 @@ export function AccidentsView({ accidents, zones, onRefresh, notify }) {
       zone_id: zones[0]?.zone_id || 1,
       status: 'Active',
       description: '',
+      photo_url: '',
     });
     setModalOpen(true);
   };
 
   const openEdit = (a) => {
+    stopCamera();
     setEditing(a);
     setForm({
       location: a.location,
@@ -47,15 +85,77 @@ export function AccidentsView({ accidents, zones, onRefresh, notify }) {
       zone_id: a.zone_id || zones[0]?.zone_id || 1,
       status: a.status,
       description: a.description || '',
+      photo_url: a.photo_url || '',
     });
     setModalOpen(true);
+  };
+
+  const handleCloseModal = () => {
+    stopCamera();
+    setModalOpen(false);
+  };
+
+  const handleFilePick = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new window.Image();
+      img.onload = () => {
+        const compressed = compressImageElement(img);
+        setForm((prev) => ({ ...prev, photo_url: compressed }));
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+    e.target.value = '';
+  };
+
+  const handleOpenCamera = async () => {
+    if (!navigator.mediaDevices?.getUserMedia) {
+      notify('Camera is unavailable in this browser. Please use Upload Photo instead.', 'error');
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'environment' },
+      });
+      streamRef.current = stream;
+      setCameraOpen(true);
+      setTimeout(() => {
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+          videoRef.current.play().catch(() => {});
+        }
+      }, 60);
+    } catch {
+      notify('Camera access denied or no camera found. Please use Upload Photo instead.', 'error');
+    }
+  };
+
+  const handleCaptureSnapshot = () => {
+    const video = videoRef.current;
+    if (!video || !video.videoWidth) return;
+    const canvas = document.createElement('canvas');
+    const scale = Math.min(1, 720 / Math.max(video.videoWidth, video.videoHeight));
+    canvas.width = Math.round(video.videoWidth * scale);
+    canvas.height = Math.round(video.videoHeight * scale);
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    const dataUrl = canvas.toDataURL('image/jpeg', 0.74);
+    setForm((prev) => ({ ...prev, photo_url: dataUrl }));
+    stopCamera();
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setSaving(true);
     try {
-      const payload = { ...form, zone_id: Number(form.zone_id) };
+      const payload = {
+        ...form,
+        zone_id: Number(form.zone_id),
+        photo_url: form.photo_url || null,
+      };
       if (editing) {
         await api.updateAccident(editing.accident_id, payload);
         notify('Accident report updated.');
@@ -63,7 +163,7 @@ export function AccidentsView({ accidents, zones, onRefresh, notify }) {
         await api.createAccident(payload);
         notify('Accident reported and alert posted.');
       }
-      setModalOpen(false);
+      handleCloseModal();
       await onRefresh();
     } catch (err) {
       notify(err.message, 'error');
@@ -100,19 +200,25 @@ export function AccidentsView({ accidents, zones, onRefresh, notify }) {
           <div>
             <h2 className="text-lg font-semibold text-slate-900 flex items-center gap-2">
               <AlertTriangle className="h-5 w-5 text-slate-700" />
-              Accident & Road Alerts
+              {ta.title}
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              Report road accidents so commuters can avoid blocked lanes and authorities can dispatch help.
+              {isAdmin ? ta.adminSub : ta.userSub}
             </p>
           </div>
-          <button
-            onClick={openCreate}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#C5ADC5] px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-[#b79bb7] cursor-pointer"
-          >
-            <Plus className="h-4 w-4" />
-            Report Accident
-          </button>
+          {isAdmin ? (
+            <button
+              onClick={openCreate}
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#C5ADC5] px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-[#b79bb7] cursor-pointer"
+            >
+              <Plus className="h-4 w-4" />
+              {ta.reportAccident}
+            </button>
+          ) : (
+            <span className="rounded-full border border-[#B2B5E0] bg-[#B2B5E0]/20 px-3 py-1 text-xs font-medium text-slate-700">
+              {ta.viewOnly}
+            </span>
+          )}
         </div>
 
         <div className="mt-4 flex flex-wrap gap-2">
@@ -126,7 +232,7 @@ export function AccidentsView({ accidents, zones, onRefresh, notify }) {
                   : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
               }`}
             >
-              {s === 'all' ? 'All Incidents' : s}
+              {s === 'all' ? ta.allIncidents : fullT.badges?.[s] || s}
             </button>
           ))}
         </div>
@@ -141,54 +247,76 @@ export function AccidentsView({ accidents, zones, onRefresh, notify }) {
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <h3 className="font-semibold text-slate-900 text-sm">{a.location}</h3>
                   <div className="flex items-center gap-1.5">
-                    <StatusBadge level={a.severity} />
-                    <StatusBadge level={a.status} />
+                    <StatusBadge level={a.severity} lang={language} />
+                    <StatusBadge level={a.status} lang={language} />
                   </div>
                 </div>
+
+                {a.photo_url && (
+                  <button
+                    type="button"
+                    onClick={() => setPreviewPhoto({ url: a.photo_url, title: a.location })}
+                    className="mt-2.5 block w-full overflow-hidden rounded-lg border border-slate-200 hover:opacity-95 cursor-pointer group relative"
+                    title={ta.scenePhoto}
+                  >
+                    <img
+                      src={a.photo_url}
+                      alt={a.location}
+                      className="h-40 w-full object-cover"
+                    />
+                    <span className="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-full bg-slate-900/70 px-2.5 py-0.5 text-[10px] font-semibold text-white">
+                      <ImageIcon className="h-3 w-3" />
+                      {ta.scenePhoto}
+                    </span>
+                  </button>
+                )}
+
                 <p className="mt-2 text-xs text-slate-600 leading-relaxed">
-                  {a.description || 'No extra description provided.'}
+                  {a.description || '—'}
                 </p>
                 <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500">
-                  <span>Zone: <strong className="text-slate-800">{a.zone_name || 'General'}</strong></span>
-                  <span>Reported by: <strong className="text-slate-800">{a.reported_by}</strong></span>
+                  <span>{ta.zoneLabel}: <strong className="text-slate-800">{translateZoneName(a.zone_name, language) || 'General'}</strong></span>
+                  <span>{ta.reportedBy}: <strong className="text-slate-800">{a.reported_by}</strong></span>
                   <span>{formatTimeAgo(a.time)}</span>
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
-                <div className="flex items-center gap-1.5">
-                  {STATUSES.map((st) => (
+              {isAdmin && (
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
+                  <div className="flex items-center gap-1.5">
+                    {STATUSES.map((st) => (
+                      <button
+                        key={st}
+                        onClick={() => handleStatusChange(a, st)}
+                        disabled={a.status === st}
+                        className={`rounded px-2.5 py-1 text-xs font-medium border cursor-pointer ${
+                          a.status === st
+                            ? 'border-[#C5ADC5] bg-[#C5ADC5]/35 text-slate-900'
+                            : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                        }`}
+                      >
+                        {fullT.badges?.[st] || st}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="flex items-center gap-1.5">
                     <button
-                      key={st}
-                      onClick={() => handleStatusChange(a, st)}
-                      disabled={a.status === st}
-                      className={`rounded px-2.5 py-1 text-xs font-medium border cursor-pointer ${
-                        a.status === st
-                          ? 'border-[#C5ADC5] bg-[#C5ADC5]/35 text-slate-900'
-                          : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
-                      }`}
+                      onClick={() => openEdit(a)}
+                      title="Edit"
+                      className="rounded border border-slate-300 bg-white p-1.5 text-slate-600 hover:bg-slate-100 cursor-pointer"
                     >
-                      {st}
+                      <Edit3 className="h-3.5 w-3.5" />
                     </button>
-                  ))}
+                    <button
+                      onClick={() => handleDelete(a)}
+                      title="Delete"
+                      className="rounded border border-rose-200 bg-rose-50 p-1.5 text-rose-600 hover:bg-rose-100 cursor-pointer"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
                 </div>
-                <div className="flex items-center gap-1.5">
-                  <button
-                    onClick={() => openEdit(a)}
-                    title="Edit"
-                    className="rounded border border-slate-300 bg-white p-1.5 text-slate-600 hover:bg-slate-100 cursor-pointer"
-                  >
-                    <Edit3 className="h-3.5 w-3.5" />
-                  </button>
-                  <button
-                    onClick={() => handleDelete(a)}
-                    title="Delete"
-                    className="rounded border border-rose-200 bg-rose-50 p-1.5 text-rose-600 hover:bg-rose-100 cursor-pointer"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              </div>
+              )}
             </div>
           ))}
           {filtered.length === 0 && (
@@ -199,10 +327,11 @@ export function AccidentsView({ accidents, zones, onRefresh, notify }) {
         </div>
       </Card>
 
+      {/* Report / Edit Accident Modal with Scene Photo Upload & Camera Capture */}
       <Modal
         open={modalOpen}
-        title={editing ? `Edit Accident #${editing.accident_id}` : 'Report Road Accident'}
-        onClose={() => setModalOpen(false)}
+        title={editing ? `#${editing.accident_id}` : ta.reportAccident}
+        onClose={handleCloseModal}
       >
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
@@ -218,14 +347,16 @@ export function AccidentsView({ accidents, zones, onRefresh, notify }) {
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">Zone</label>
+              <label className="block text-xs font-medium text-slate-700 mb-1">{ta.zoneLabel}</label>
               <select
                 value={form.zone_id}
                 onChange={(e) => setForm({ ...form, zone_id: Number(e.target.value) })}
                 className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800"
               >
                 {zones.map((z) => (
-                  <option key={z.zone_id} value={z.zone_id}>{z.zone_name}</option>
+                  <option key={z.zone_id} value={z.zone_id}>
+                    {translateZoneName(z.zone_name, language)}
+                  </option>
                 ))}
               </select>
             </div>
@@ -236,14 +367,16 @@ export function AccidentsView({ accidents, zones, onRefresh, notify }) {
                 onChange={(e) => setForm({ ...form, severity: e.target.value })}
                 className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800"
               >
-                {SEVERITIES.map((s) => <option key={s} value={s}>{s}</option>)}
+                {SEVERITIES.map((s) => (
+                  <option key={s} value={s}>{fullT.badges?.[s] || s}</option>
+                ))}
               </select>
             </div>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">Reported By</label>
+              <label className="block text-xs font-medium text-slate-700 mb-1">{ta.reportedBy}</label>
               <input
                 required
                 value={form.reported_by}
@@ -258,7 +391,9 @@ export function AccidentsView({ accidents, zones, onRefresh, notify }) {
                 onChange={(e) => setForm({ ...form, status: e.target.value })}
                 className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800"
               >
-                {STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
+                {STATUSES.map((s) => (
+                  <option key={s} value={s}>{fullT.badges?.[s] || s}</option>
+                ))}
               </select>
             </div>
           </div>
@@ -266,7 +401,7 @@ export function AccidentsView({ accidents, zones, onRefresh, notify }) {
           <div>
             <label className="block text-xs font-medium text-slate-700 mb-1">Details</label>
             <textarea
-              rows={3}
+              rows={2}
               value={form.description}
               onChange={(e) => setForm({ ...form, description: e.target.value })}
               placeholder="Describe what happened..."
@@ -274,23 +409,116 @@ export function AccidentsView({ accidents, zones, onRefresh, notify }) {
             />
           </div>
 
+          {/* Accident Scene Photo (Upload or Live Camera Snap) */}
+          <div className="rounded-xl border border-dashed border-[#B2B5E0] bg-[#f8f7fc] p-3 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-slate-700">{ta.photoLabel}</span>
+              <div className="flex items-center gap-2">
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  onChange={handleFilePick}
+                  className="hidden"
+                />
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-100 cursor-pointer"
+                >
+                  <Upload className="h-3.5 w-3.5 text-[#8469a6]" />
+                  {ta.uploadPhoto}
+                </button>
+                <button
+                  type="button"
+                  onClick={cameraOpen ? stopCamera : handleOpenCamera}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-100 cursor-pointer"
+                >
+                  <Camera className="h-3.5 w-3.5 text-[#6d71ab]" />
+                  {ta.cameraSnap}
+                </button>
+              </div>
+            </div>
+
+            {cameraOpen && (
+              <div className="space-y-2">
+                <video
+                  ref={videoRef}
+                  autoPlay
+                  playsInline
+                  muted
+                  className="w-full max-h-48 rounded-lg bg-slate-900 object-cover"
+                />
+                <div className="flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={stopCamera}
+                    className="rounded-lg border border-slate-300 bg-white px-3 py-1 text-xs font-medium text-slate-700 cursor-pointer"
+                  >
+                    {ta.cancel}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleCaptureSnapshot}
+                    className="rounded-lg bg-[#8d749f] px-3 py-1 text-xs font-semibold text-white cursor-pointer"
+                  >
+                    {ta.capture}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {form.photo_url && !cameraOpen && (
+              <div className="relative">
+                <img
+                  src={form.photo_url}
+                  alt="Accident preview"
+                  className="max-h-40 w-full rounded-lg object-cover border border-slate-200"
+                />
+                <button
+                  type="button"
+                  onClick={() => setForm((prev) => ({ ...prev, photo_url: '' }))}
+                  className="mt-1.5 inline-flex items-center gap-1 rounded border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-100 cursor-pointer"
+                >
+                  <X className="h-3 w-3" />
+                  {ta.removePhoto}
+                </button>
+              </div>
+            )}
+          </div>
+
           <div className="flex justify-end gap-2 pt-2">
             <button
               type="button"
-              onClick={() => setModalOpen(false)}
+              onClick={handleCloseModal}
               className="rounded-lg border border-slate-300 px-4 py-2 text-sm text-slate-700 hover:bg-slate-100 cursor-pointer"
             >
-              Cancel
+              {ta.cancel}
             </button>
             <button
               type="submit"
               disabled={saving}
               className="rounded-lg bg-[#C5ADC5] px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-[#b79bb7] disabled:opacity-50 cursor-pointer"
             >
-              {saving ? 'Saving...' : editing ? 'Save Changes' : 'Submit Report'}
+              {saving ? '...' : editing ? ta.saveChanges : ta.submitReport}
             </button>
           </div>
         </form>
+      </Modal>
+
+      {/* Full-Size Accident Scene Photo Viewer */}
+      <Modal
+        open={Boolean(previewPhoto)}
+        title={previewPhoto?.title || ta.scenePhoto}
+        onClose={() => setPreviewPhoto(null)}
+      >
+        {previewPhoto && (
+          <img
+            src={previewPhoto.url}
+            alt={previewPhoto.title}
+            className="w-full max-h-[68vh] rounded-xl object-contain bg-slate-50"
+          />
+        )}
       </Modal>
     </div>
   );

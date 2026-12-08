@@ -66,6 +66,15 @@ CREATE TABLE IF NOT EXISTS reports (
     summary_metrics JSONB NOT NULL DEFAULT '{}'::jsonb
 );
 
+CREATE TABLE IF NOT EXISTS users (
+    user_id BIGSERIAL PRIMARY KEY,
+    name TEXT NOT NULL,
+    email TEXT NOT NULL UNIQUE,
+    password_hash TEXT NOT NULL,
+    role TEXT NOT NULL DEFAULT 'User',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 -- Indexes for real-time analytics & historical queries
 CREATE INDEX IF NOT EXISTS idx_vehicles_zone ON vehicles(zone_id);
 CREATE INDEX IF NOT EXISTS idx_vehicles_entry_time ON vehicles(entry_time DESC);
