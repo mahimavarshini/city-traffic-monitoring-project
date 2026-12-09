@@ -57,6 +57,7 @@ export function ForecastReportsView({
   const [listening, setListening] = useState(false);
   const [speaking, setSpeaking] = useState(false);
   const recognitionRef = useRef(null);
+  const questionInputRef = useRef(null);
 
   const [reportType, setReportType] = useState(REPORT_TYPES[0]);
   const [generatedBy, setGeneratedBy] = useState(authUser?.name || 'Inspector Karunakar Eede');
@@ -179,14 +180,17 @@ export function ForecastReportsView({
     };
     rec.onerror = (event) => {
       setListening(false);
+      recognitionRef.current = null;
       const errMap = {
         'not-allowed': 'Microphone permission denied. Please allow mic access in your browser.',
         'no-speech': 'Did not hear anything. Please click Speak and talk into your mic.',
         'audio-capture': 'No working microphone found on this device.',
-        network: 'Speech recognition needs an internet connection in Chrome or Edge.',
+        network:
+          'Voice mic requires standard Google Chrome or Microsoft Edge (built-in preview browsers block speech service). Please type your question or open in Chrome/Edge.',
       };
       if (event.error !== 'aborted') {
         notify(errMap[event.error] || `Voice input error: ${event.error}`, 'error');
+        questionInputRef.current?.focus();
       }
     };
     rec.onend = () => {
@@ -303,14 +307,14 @@ export function ForecastReportsView({
   <title>Vijayawada Traffic Police — Official Traffic Report</title>
   <style>
     body { font-family: Arial, sans-serif; color: #1e293b; padding: 28px; line-height: 1.5; }
-    .header { border-bottom: 3px solid #7e84bc; padding-bottom: 12px; margin-bottom: 18px; display: flex; justify-content: space-between; align-items: flex-end; }
-    h1 { margin: 0; font-size: 20px; color: #312e59; }
+    .header { border-bottom: 3px solid #182138; padding-bottom: 12px; margin-bottom: 18px; display: flex; justify-content: space-between; align-items: flex-end; }
+    h1 { margin: 0; font-size: 20px; color: #182138; }
     .meta { font-size: 12px; color: #475569; margin-top: 4px; }
-    h2 { font-size: 14px; text-transform: uppercase; letter-spacing: 0.04em; color: #5b4c7a; margin: 20px 0 8px; }
+    h2 { font-size: 14px; text-transform: uppercase; letter-spacing: 0.04em; color: #1e3a8a; margin: 20px 0 8px; }
     table { width: 100%; border-collapse: collapse; font-size: 12px; margin-bottom: 12px; }
     th, td { border: 1px solid #cbd5e1; padding: 7px 9px; text-align: left; }
-    th { background: #f1eff7; color: #1e293b; }
-    .box { background: #f8f7fc; border: 1px solid #d5cee8; border-radius: 8px; padding: 12px; margin-bottom: 16px; font-size: 13px; }
+    th { background: #e8f1fd; color: #182138; }
+    .box { background: #f1f6fd; border: 1px solid #c7ddf9; border-radius: 8px; padding: 12px; margin-bottom: 16px; font-size: 13px; }
     @media print { button { display: none; } }
   </style>
 </head>
@@ -364,7 +368,7 @@ export function ForecastReportsView({
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead>
-                <tr className="border-b border-slate-200 bg-[#B2B5E0]/25 text-xs font-semibold uppercase text-slate-700">
+                <tr className="border-b border-[#dce8fa] bg-[#f1f6fd] text-xs font-semibold uppercase text-slate-700">
                   <th className="py-2.5 px-3">{ts.cityZone}</th>
                   <th className="py-2.5 px-3">{ts.now}</th>
                   <th className="py-2.5 px-3">{ts.in1h}</th>
@@ -389,12 +393,12 @@ export function ForecastReportsView({
                         <td className="py-2.5 px-3 font-medium text-slate-900">
                           {translateZoneName(p.zone_name, language)}
                         </td>
-                        <td className="py-2.5 px-3 text-slate-700">{p.current_score}/100</td>
+                        <td className="py-2.5 px-3 text-slate-700">{p.current_score}%</td>
                         <td className="py-2.5 px-3">
-                          <span className="font-semibold text-slate-900 mr-2">{p.predicted_1h_score}/100</span>
+                          <span className="font-semibold text-slate-900 mr-2">{p.predicted_1h_score}%</span>
                           <StatusBadge level={p.predicted_level} lang={language} />
                         </td>
-                        <td className="py-2.5 px-3 text-slate-700">{p.predicted_2h_score}/100</td>
+                        <td className="py-2.5 px-3 text-slate-700">{p.predicted_2h_score}%</td>
                         <td className="py-2.5 px-3 text-slate-700">{p.accident_risk_pct}%</td>
                         <td className="py-2.5 px-3 text-slate-700">
                           {p.current_signal_cycle_sec}s → <strong>{p.recommended_signal_cycle_sec}s</strong>
@@ -406,7 +410,7 @@ export function ForecastReportsView({
                               disabled={!needsChange || applyingId === p.zone_id}
                               className={`whitespace-nowrap rounded px-3 py-1 text-xs font-semibold ${
                                 needsChange
-                                  ? 'bg-[#C5ADC5] text-slate-900 hover:bg-[#b79bb7] cursor-pointer'
+                                  ? 'bg-[#182138] hover:bg-[#232f4f] text-white cursor-pointer'
                                   : 'bg-slate-100 text-slate-400 cursor-default'
                               }`}
                             >
@@ -444,7 +448,7 @@ export function ForecastReportsView({
               <button
                 key={q}
                 onClick={() => handleAsk(q)}
-                className="rounded-full border border-[#B2B5E0] bg-[#B2B5E0]/20 px-3 py-1.5 text-xs font-medium text-slate-800 hover:bg-[#B2B5E0]/35 cursor-pointer"
+                className="rounded-full border border-[#c7ddf9] bg-[#e8f1fd] px-3 py-1.5 text-xs font-medium text-[#182138] hover:bg-[#dbeafe] cursor-pointer"
               >
                 {q}
               </button>
@@ -459,10 +463,11 @@ export function ForecastReportsView({
             className="mt-3 flex flex-col sm:flex-row gap-2"
           >
             <input
+              ref={questionInputRef}
               value={question}
               onChange={(e) => setQuestion(e.target.value)}
               placeholder={tc.placeholder}
-              className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-[#B2B5E0] focus:outline-none"
+              className="flex-1 rounded-lg border border-slate-200 bg-[#f1f6fd] px-3 py-2 text-sm text-slate-800 focus:border-[#2563eb] focus:bg-white focus:outline-none"
             />
             <button
               type="button"
@@ -471,16 +476,16 @@ export function ForecastReportsView({
               className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-4 py-2 text-sm font-semibold transition cursor-pointer ${
                 listening
                   ? 'bg-rose-500 text-white animate-pulse'
-                  : 'border border-[#B2B5E0] bg-[#eef0f7] text-slate-800 hover:bg-[#e1e4f0]'
+                  : 'border border-[#c7ddf9] bg-[#f1f6fd] text-slate-800 hover:bg-[#e8f1fd]'
               }`}
             >
-              {listening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4 text-[#8469a6]" />}
+              {listening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4 text-[#2563eb]" />}
               {listening ? tc.listening : tc.speak}
             </button>
             <button
               type="submit"
               disabled={asking}
-              className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#C5ADC5] px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-[#b79bb7] disabled:opacity-50 cursor-pointer"
+              className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#182138] hover:bg-[#232f4f] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50 cursor-pointer"
             >
               <Send className="h-4 w-4" />
               {asking ? tc.checking : tc.ask}
@@ -492,7 +497,7 @@ export function ForecastReportsView({
               className={`mt-4 rounded-xl border p-4 text-sm text-slate-800 ${
                 answer.text?.startsWith('😜') || answer.text?.startsWith('🤣')
                   ? 'border-amber-300 bg-amber-50/90'
-                  : 'border-[#B2B5E0] bg-[#B2B5E0]/15'
+                  : 'border-[#c7ddf9] bg-[#f1f6fd]'
               }`}
             >
               <div className="flex items-start justify-between gap-2 mb-1.5">
@@ -504,8 +509,8 @@ export function ForecastReportsView({
                   onClick={handleSpeakAnswer}
                   className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold transition cursor-pointer shrink-0 ${
                     speaking
-                      ? 'bg-[#8d749f] text-white'
-                      : 'bg-white border border-[#B2B5E0] text-slate-800 hover:bg-slate-50'
+                      ? 'bg-[#182138] text-white'
+                      : 'bg-white border border-[#c7ddf9] text-[#182138] hover:bg-[#e8f1fd]'
                   }`}
                 >
                   {speaking ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
@@ -578,7 +583,7 @@ export function ForecastReportsView({
                 <button
                   type="submit"
                   disabled={generating}
-                  className="rounded-lg bg-[#C5ADC5] px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-[#b79bb7] disabled:opacity-50 cursor-pointer"
+                  className="rounded-lg bg-[#182138] hover:bg-[#232f4f] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50 cursor-pointer"
                 >
                   {generating ? tr.saving : tr.generateBtn}
                 </button>
@@ -628,7 +633,7 @@ export function ForecastReportsView({
                 <div key={a.authority_id} className="rounded-lg border border-slate-200 p-3">
                   <div className="flex items-center justify-between gap-2">
                     <p className="text-sm font-semibold text-slate-900">{a.name}</p>
-                    <span className="rounded-full bg-[#C5ADC5]/35 px-2.5 py-0.5 text-[11px] font-medium text-slate-800">
+                    <span className="rounded-full bg-[#e8f1fd] border border-[#c7ddf9] px-2.5 py-0.5 text-[11px] font-medium text-[#182138]">
                       {a.role}
                     </span>
                   </div>

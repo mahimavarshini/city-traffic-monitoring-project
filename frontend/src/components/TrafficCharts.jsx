@@ -2,7 +2,7 @@ import React from 'react';
 import { Card } from './ui';
 import { getText, translateMapNodeLabel, translateZoneName } from '../i18n/translations';
 
-const DONUT_COLORS = ['#9d7ca5', '#878cc7', '#B2B5E0', '#C5ADC5', '#e2b6c8', '#a5c4d4'];
+const DONUT_COLORS = ['#182138', '#1d4ed8', '#2563eb', '#3b82f6', '#0ea5e9', '#60a5fa'];
 
 const MAP_NODES = {
   3: { x: 105, y: 215, label: 'Varadhi', lx: 105, ly: 244, anchor: 'middle' },
@@ -33,7 +33,15 @@ function nodeStatusStyle(level) {
   return { dot: '#10b981', ring: '#a7f3d0', text: 'text-emerald-700' };
 }
 
-export function VijayawadaLiveMap({ zones, onSelectZone, language = 'en' }) {
+export function VijayawadaLiveMap({
+  zones,
+  onSelectZone,
+  originId,
+  destId,
+  mapPickMode = 'from',
+  onMapPickModeChange,
+  language = 'en',
+}) {
   const byId = Object.fromEntries((zones || []).map((z) => [z.zone_id, z]));
   const tc = getText(language).charts;
 
@@ -44,24 +52,51 @@ export function VijayawadaLiveMap({ zones, onSelectZone, language = 'en' }) {
           <h3 className="text-base font-semibold text-slate-900">{tc.mapTitle}</h3>
           <p className="text-xs text-slate-500">{tc.mapSubtitle}</p>
         </div>
-        <div className="flex flex-wrap items-center gap-2.5 text-[11px] font-semibold text-slate-600">
-          <span className="inline-flex items-center gap-1">
-            <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" /> {tc.smooth}
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <span className="h-2.5 w-2.5 rounded-full bg-amber-500" /> {tc.moderate}
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <span className="h-2.5 w-2.5 rounded-full bg-rose-500" /> {tc.heavyJam}
-          </span>
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Interactive From / To Map Selector Toggle */}
+          <div className="inline-flex rounded-full bg-[#f1f6fd] border border-[#dce8fa] p-0.5 text-[11px] font-bold">
+            <button
+              type="button"
+              onClick={() => onMapPickModeChange?.('from')}
+              className={`rounded-full px-2.5 py-0.5 transition cursor-pointer ${
+                mapPickMode === 'from'
+                  ? 'bg-[#182138] text-white shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              {tc.pickFrom || 'Set From'}
+            </button>
+            <button
+              type="button"
+              onClick={() => onMapPickModeChange?.('to')}
+              className={`rounded-full px-2.5 py-0.5 transition cursor-pointer ${
+                mapPickMode === 'to'
+                  ? 'bg-[#2563eb] text-white shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              {tc.pickTo || 'Set To'}
+            </button>
+          </div>
+          <div className="hidden sm:flex items-center gap-2 text-[11px] font-semibold text-slate-600">
+            <span className="inline-flex items-center gap-1">
+              <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" /> {tc.smooth}
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <span className="h-2.5 w-2.5 rounded-full bg-amber-500" /> {tc.moderate}
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <span className="h-2.5 w-2.5 rounded-full bg-rose-500" /> {tc.heavyJam}
+            </span>
+          </div>
         </div>
       </div>
 
-      <div className="rounded-2xl border border-[#e3dff0] bg-gradient-to-br from-[#f5f3fa] via-[#f8f9fd] to-[#eef1fa] p-2 sm:p-3 overflow-hidden">
+      <div className="rounded-2xl border border-[#dce8fa] bg-gradient-to-br from-[#eef5fe] via-[#f7fafe] to-[#e6f0fd] p-2 sm:p-3 overflow-hidden">
         <svg viewBox="0 0 600 270" className="w-full h-56 sm:h-64 select-none">
           <defs>
             <pattern id="vjd-grid" width="24" height="24" patternUnits="userSpaceOnUse">
-              <circle cx="2" cy="2" r="1" fill="#d7d2e8" />
+              <circle cx="2" cy="2" r="1" fill="#bdd6f7" />
             </pattern>
           </defs>
           <rect width="600" height="270" fill="url(#vjd-grid)" rx="16" />
@@ -106,15 +141,54 @@ export function VijayawadaLiveMap({ zones, onSelectZone, language = 'en' }) {
             const st = nodeStatusStyle(z.congestion_level);
             const nodeLabel = translateMapNodeLabel(zid, pos.label, language);
             const localizedZone = translateZoneName(z.zone_name, language);
+            const isFrom = zid === Number(originId);
+            const isTo = zid === Number(destId);
             return (
               <g
                 key={zid}
                 onClick={() => onSelectZone?.(zid)}
                 className="cursor-pointer group"
               >
-                <title>{`${localizedZone}: ${z.avg_speed_kmh} km/h · ${z.congestion_score}/100`}</title>
+                <title>{`${localizedZone}: ${z.avg_speed_kmh} km/h · ${z.congestion_score}%`}</title>
+                {(isFrom || isTo) && (
+                  <circle
+                    cx={pos.x}
+                    cy={pos.y}
+                    r="19"
+                    fill="none"
+                    stroke={isFrom ? '#182138' : '#2563eb'}
+                    strokeWidth="2.5"
+                    strokeDasharray="4 2"
+                  />
+                )}
                 <circle cx={pos.x} cy={pos.y} r="15" fill={st.ring} opacity="0.85" />
                 <circle cx={pos.x} cy={pos.y} r="8.5" fill={st.dot} stroke="#ffffff" strokeWidth="2.5" />
+                {(isFrom || isTo) && (
+                  <g
+                    transform={`translate(${pos.x - (isFrom ? 17 : 12)}, ${
+                      pos.ly < pos.y ? pos.y + 12 : pos.y - 27
+                    })`}
+                  >
+                    <rect
+                      x="0"
+                      y="0"
+                      width={isFrom ? '34' : '24'}
+                      height="14"
+                      rx="7"
+                      fill={isFrom ? '#182138' : '#2563eb'}
+                    />
+                    <text
+                      x={isFrom ? '17' : '12'}
+                      y="9.8"
+                      textAnchor="middle"
+                      fill="#ffffff"
+                      fontSize="7.2"
+                      fontWeight="800"
+                    >
+                      {isFrom ? (tc.fromTag || 'FROM') : (tc.toTag || 'TO')}
+                    </text>
+                  </g>
+                )}
 
                 <rect
                   x={pos.lx - 58}
@@ -144,7 +218,7 @@ export function VijayawadaLiveMap({ zones, onSelectZone, language = 'en' }) {
                   fontSize="8.5"
                   fontWeight="700"
                 >
-                  {z.avg_speed_kmh} km/h · {z.congestion_score}/100
+                  {z.avg_speed_kmh} km/h · {z.congestion_score}%
                 </text>
               </g>
             );
@@ -169,7 +243,7 @@ export function VehicleMixDonutChart({ breakdown, language = 'en' }) {
           <h3 className="text-base font-semibold text-slate-900">{tc.vehiclesTitle}</h3>
           <p className="text-xs text-slate-500">{tc.vehiclesSubtitle}</p>
         </div>
-        <span className="shrink-0 rounded-full bg-[#C5ADC5]/35 px-3 py-1 text-xs font-bold text-slate-800">
+        <span className="shrink-0 rounded-full bg-[#e8f1fd] border border-[#c7ddf9] px-3 py-1 text-xs font-bold text-[#182138]">
           {rawTotal} {tc.total}
         </span>
       </div>

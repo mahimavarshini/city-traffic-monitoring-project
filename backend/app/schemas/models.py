@@ -123,6 +123,7 @@ class AccidentOut(BaseModel):
     status: str
     description: str = ""
     photo_url: Optional[str] = None
+    has_photo: bool = False
 
 
 class CongestionCreate(BaseModel):
@@ -251,6 +252,7 @@ class UserRegisterRequest(BaseModel):
 class UserLoginRequest(BaseModel):
     email: str = Field(..., min_length=5, max_length=160)
     password: str = Field(..., min_length=1, max_length=120)
+    account_type: Optional[Literal["commuter", "authority"]] = None
 
 
 class UserOut(BaseModel):

@@ -290,8 +290,9 @@ class TrafficAIEngine:
         q_lower = q_raw.lower()
 
         abusive_pattern = re.compile(
-            r"\b(fuck|shit|bitch|bastard|idiot|stupid|dumb|fool|asshole|bullshit|damn|crap|wtf|bc|mc|behenchod|madarchod|chutiya|kamina|harami|kutte|gadha|pagal|bewakoof|yedhava|vedhava|pichoda|donga|lanja|modda|puka)\b"
-            r"|(?:తెలివిలేని|పిచ్చి|ఎదవ|దొంగ|పాగల్|బూతులు|पागल|बेवकूफ|गधा|कमीना|कुत्ते|साले)"
+            r"\b(fuck|fucking|shit|bitch|bastard|rascal|scoundrel|moron|idiot|stupid|dumb|fool|loser|jerk|asshole|bullshit|damn|crap|wtf|nonsense|rubbish|useless|mental|psycho|bloody|shutup|bc|mc|behenchod|madarchod|chutiya|kamina|harami|haramkhor|kutte|kutta|gadha|gadida|gadidha|pagal|bewakoof|ullu|duffer|saala|saale|sale|bakwas|yedhava|vedhava|pichoda|pichi|donga|chetha|badcow|lanja|modda|puka)\b"
+            r"|shut\s+up|get\s+lost"
+            r"|(?:తెలివిలేని|పిచ్చి|ఎదవ|దొంగ|పాగల్|బూతులు|చెత్త|గాడిద|पागल|बेवकूफ|गधा|कमीना|कुत्ते|साले|बकवास)"
         )
         domain_words = (
             "traffic", "zone", "zones", "road", "roads", "route", "path", "way", "drive",
@@ -328,16 +329,16 @@ class TrafficAIEngine:
             },
         ]
 
-        # 1. Playful Abusive / Angry Language Guardrail ("Sakkaga adugu guru!")
+        # 1. Playful Abusive / Angry Language Guardrail ("Hello guru, sakkaga matladu!")
         if abusive_pattern.search(q_lower):
             if language == "te":
-                msg = "😜 సక్కగా అడుగు గురూ! నేను నీ చుట్టాన్నా అంత కోపంగా అడుగుతున్నావ్? కూల్ అయ్యి విజయవాడ ట్రాఫిక్ గురించి అడుగు!"
+                msg = "😜 హలో గురూ, సక్కగా మాట్లాడు! కూల్ అయ్యి విజయవాడ ట్రాఫిక్ గురించి అడుగు!"
                 actions = ["ఉదాహరణ: 'ఇప్పుడు ఏ ప్రాంతంలో ట్రాఫిక్ ఎక్కువగా ఉంది?' అని అడగండి."]
             elif language == "hi":
-                msg = "😜 अरे ठीक से पूछो गुरु! क्या मैं तुम्हारा रिश्तेदार हूँ जो इतने गुस्से में पूछ रहे हो? शांत होकर विजयवाड़ा ट्रैफ़िक के बारे में पूछो!"
+                msg = "😜 हेलो गुरु, ठीक से बात करो! शांत होकर विजयवाड़ा ट्रैफ़िक के बारे में पूछो!"
                 actions = ["उदाहरण: 'अभी किस क्षेत्र में सबसे ज्यादा ट्रैफ़िक है?' पूछें।"]
             else:
-                msg = "😜 Sakkaga adugu guru! Hey, ask properly boss — am I your relative that you're shouting like that? Chill and ask nicely about Vijayawada traffic!"
+                msg = "😜 Hello guru, sakkaga matladu! Chill and ask nicely about Vijayawada traffic!"
                 actions = ["Try asking: 'Which zone has the heaviest traffic right now?'"]
             return {
                 "answer": msg,

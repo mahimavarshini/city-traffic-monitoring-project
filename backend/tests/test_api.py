@@ -95,6 +95,27 @@ def test_accident_crud_and_report_generation(tmp_path: Path):
     assert upd.status_code == 200
     assert upd.json()["status"] == "Resolved"
 
+    # Non-admin commuters cannot see raw accident scene photos or full vehicle license plates
+    commuter = client.post(
+        "/api/auth/register",
+        json={"name": "Privacy Check", "email": "privacy@vjd.in", "password": "password123"},
+    )
+    commuter_headers = {"Authorization": f"Bearer {commuter.json()['token']}"}
+    comm_acc = client.get("/api/accidents", headers=commuter_headers).json()
+    target_comm = next(a for a in comm_acc if a["accident_id"] == aid)
+    assert target_comm["has_photo"] is True
+    assert target_comm["photo_url"] is None
+
+    admin_acc = client.get("/api/accidents", headers=headers).json()
+    target_admin = next(a for a in admin_acc if a["accident_id"] == aid)
+    assert target_admin["has_photo"] is True
+    assert target_admin["photo_url"].startswith("data:image/png;base64,")
+
+    comm_veh = client.get("/api/vehicles", headers=commuter_headers).json()
+    assert any("**" in v["license_plate"] for v in comm_veh)
+    admin_veh = client.get("/api/vehicles", headers=headers).json()
+    assert all("*" not in v["license_plate"] for v in admin_veh)
+
     rep = client.post(
         "/api/reports/generate",
         headers=headers,
@@ -144,6 +165,10 @@ def test_ai_features(tmp_path: Path):
     rude_te = client.post("/api/ai/copilot", json={"question": "stupid idiot traffic", "language": "te"})
     assert rude_te.status_code == 200
     assert "గురూ" in rude_te.json()["answer"]
+
+    rude_en = client.post("/api/ai/copilot", json={"question": "rascal", "language": "en"})
+    assert rude_en.status_code == 200
+    assert "sakkaga" in rude_en.json()["answer"].lower()
 
 
 def test_user_register_login_and_rbac_security(tmp_path: Path):
@@ -207,9 +232,35 @@ def test_user_register_login_and_rbac_security(tmp_path: Path):
         "vignesh@vjdtraffic.gov",
         "mayank@vjdtraffic.gov",
     ):
-        officer_login = client.post("/api/auth/login", json={"email": email, "password": "traffic123"})
+        officer_login = client.post(
+            "/api/auth/login",
+            json={"email": email, "password": "traffic123", "account_type": "authority"},
+        )
         assert officer_login.status_code == 200
         assert officer_login.json()["user"]["role"] == "Admin"
+
+    # Role selector enforcement on /api/auth/login
+    assert (
+        client.post(
+            "/api/auth/login",
+            json={"email": "commuter@vjd.in", "password": "password123", "account_type": "authority"},
+        ).status_code
+        == 403
+    )
+    assert (
+        client.post(
+            "/api/auth/login",
+            json={"email": "karunakar@vjdtraffic.gov", "password": "traffic123", "account_type": "commuter"},
+        ).status_code
+        == 403
+    )
+    assert (
+        client.post(
+            "/api/auth/login",
+            json={"email": "commuter@vjd.in", "password": "password123", "account_type": "commuter"},
+        ).status_code
+        == 200
+    )
 
     # Traffic Authority Sign Up rejects wrong code (403) and grants Admin with valid code
     bad_auth = client.post(

@@ -8,6 +8,7 @@ import {
   FileText,
   Gauge,
   Globe,
+  LocateFixed,
   LogOut,
   MapPin,
   MessageSquare,
@@ -45,6 +46,7 @@ export default function App() {
   const [authUser, setAuthUser] = useState(() => getStoredAuth()?.user || null);
   const [checkingAuth, setCheckingAuth] = useState(() => Boolean(getStoredAuth()?.token));
   const [activeTab, setActiveTab] = useState('home');
+  const [tabTransitionClass, setTabTransitionClass] = useState('animate-tab-swipe-up');
   const [overview, setOverview] = useState(null);
   const [vehicles, setVehicles] = useState([]);
   const [accidents, setAccidents] = useState([]);
@@ -59,6 +61,8 @@ export default function App() {
   // Route Finder & Zone Filter State
   const [originId, setOriginId] = useState(1);
   const [destId, setDestId] = useState(5);
+  const [mapPickMode, setMapPickMode] = useState('from');
+  const [locatingGps, setLocatingGps] = useState(false);
   const [priority, setPriority] = useState('fastest');
   const [zoneFilter, setZoneFilter] = useState('all'); // 'all' | 'smooth' | 'busy'
   const [routeResult, setRouteResult] = useState(null);
@@ -172,37 +176,25 @@ export default function App() {
     return (
       <div
         className="min-h-screen flex items-center justify-center p-4"
-        style={{ background: 'linear-gradient(160deg, #d7c3e2 0%, #cbb8dc 48%, #B2B5E0 100%)' }}
+        style={{ background: 'linear-gradient(155deg, #c9e0fa 0%, #e7f0fd 48%, #d7e7fb 100%)' }}
       >
-        <div
-          className="w-full max-w-md rounded-[36px] p-7 text-center"
-          style={{
-            background: 'linear-gradient(155deg, #fffbf6 0%, #f9f1e8 60%, #f1e5d9 100%)',
-            boxShadow:
-              '0 30px 65px rgba(72, 48, 108, 0.34), inset 5px 6px 14px rgba(255, 255, 255, 0.96)',
-          }}
-        >
+        <div className="animate-page-enter w-full max-w-md rounded-[28px] bg-white border border-white p-7 text-center shadow-[0_24px_60px_rgba(30,58,138,0.16)]">
           <div className="flex justify-center">
-            <img
-              src="/images/login-character-cutout.png"
-              alt="Safe Drive"
-              className="w-32 h-32 object-contain drop-shadow-md"
-            />
+            <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-[#182138] text-white shadow-[0_12px_26px_rgba(24,33,56,0.28)]">
+              <ShieldCheck className="h-8 w-8 text-[#93c5fd]" />
+            </div>
           </div>
-          <h2 className="mt-2 text-2xl font-extrabold text-[#8469a6]">
+          <h2 className="mt-4 text-2xl font-bold text-slate-900">
             👋 {fw.title}
           </h2>
-          <p className="mt-2 text-sm text-slate-600 leading-relaxed">{fw.subtitle}</p>
+          <p className="mt-2 text-sm text-slate-500 leading-relaxed">{fw.subtitle}</p>
           <button
             type="button"
             onClick={() => {
               if (farewellTimerRef.current) clearTimeout(farewellTimerRef.current);
               setShowFarewell(false);
             }}
-            className="mt-5 rounded-full px-6 py-2.5 text-xs font-bold text-white shadow-md hover:brightness-105 cursor-pointer"
-            style={{
-              background: 'linear-gradient(180deg, #cbb3dc 0%, #b195cf 55%, #9985c6 100%)',
-            }}
+            className="mt-5 rounded-xl bg-[#182138] hover:bg-[#232f4f] px-6 py-2.5 text-xs font-semibold text-white shadow-[0_8px_20px_rgba(24,33,56,0.22)] cursor-pointer"
           >
             {fw.backBtn}
           </button>
@@ -269,7 +261,9 @@ export default function App() {
       setRouteFlash(true);
       setTimeout(() => setRouteFlash(false), 900);
       notify(`Route ready: ${res.origin} → ${res.destination} (~${res.estimated_minutes} min)`);
-      routeCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      setTimeout(() => {
+        routeCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 60);
     } catch (err) {
       notify(err.message, 'error');
     } finally {
@@ -285,52 +279,132 @@ export default function App() {
     runRouteSearch(nextOrigin, nextDest, priority);
   };
 
+  const handleDetectCurrentLocation = () => {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      notify('Location detection is unavailable in this browser. Pick From Zone manually or on the map.', 'error');
+      return;
+    }
+    if (!zones.length) return;
+    setLocatingGps(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const { latitude, longitude } = pos.coords;
+        const toRad = (deg) => (deg * Math.PI) / 180;
+        const haversineKm = (lat1, lon1, lat2, lon2) => {
+          const R = 6371;
+          const dLat = toRad(lat2 - lat1);
+          const dLon = toRad(lon2 - lon1);
+          const a =
+            Math.sin(dLat / 2) ** 2 +
+            Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+          return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+        };
+
+        let nearest = zones[0];
+        let minKm = Infinity;
+        for (const z of zones) {
+          if (typeof z.lat !== 'number' || typeof z.lng !== 'number') continue;
+          const d = haversineKm(latitude, longitude, z.lat, z.lng);
+          if (d < minKm) {
+            minKm = d;
+            nearest = z;
+          }
+        }
+        setOriginId(nearest.zone_id);
+        setMapPickMode('to');
+        if (Number(destId) === nearest.zone_id) {
+          const alt = zones.find((z) => z.zone_id !== nearest.zone_id);
+          if (alt) setDestId(alt.zone_id);
+        }
+        const zName = translateZoneName(nearest.zone_name, language);
+        notify(`Current location matched near ${zName} (~${minKm.toFixed(1)} km). Now select To Zone!`);
+        setLocatingGps(false);
+      },
+      () => {
+        notify('Location access denied. Select From Zone manually or click Set From on the map.', 'error');
+        setLocatingGps(false);
+      },
+      { enableHighAccuracy: true, timeout: 8000 }
+    );
+  };
+
+  const handleMapZoneClick = (zid) => {
+    const clickedName = translateZoneName(
+      zones.find((z) => z.zone_id === zid)?.zone_name || '',
+      language
+    );
+    if (mapPickMode === 'from') {
+      setOriginId(zid);
+      setMapPickMode('to');
+      notify(`From set: ${clickedName}. Now click destination dot on map (To Zone).`);
+      return;
+    }
+
+    if (Number(originId) === zid) {
+      notify('From and To cannot be the same zone. Please select a different destination dot.', 'error');
+      return;
+    }
+
+    setDestId(zid);
+    setMapPickMode('from');
+    runRouteSearch(Number(originId), zid, priority);
+  };
+
+  const selectTab = (nextId) => {
+    const prevIdx = NAV_TABS.findIndex((item) => item.id === activeTab);
+    const nextIdx = NAV_TABS.findIndex((item) => item.id === nextId);
+    setTabTransitionClass(nextIdx < prevIdx ? 'animate-tab-swipe-down' : 'animate-tab-swipe-up');
+    setActiveTab(nextId);
+  };
+
   const originZone = zones.find((z) => z.zone_id === Number(originId));
   const destZone = zones.find((z) => z.zone_id === Number(destId));
 
   return (
-    <div className="min-h-screen sm:h-screen bg-gradient-to-br from-[#ece4f0] via-[#f3f2f8] to-[#e4e6f5] p-2 sm:p-4 text-slate-800 sm:overflow-hidden">
-      <div className="mx-auto max-w-[1360px] h-full rounded-[28px] bg-[#f6f5fa] border-2 border-white shadow-[0_24px_60px_rgba(110,95,145,0.18)] overflow-hidden flex flex-col sm:flex-row">
-        {/* LEFT SIDEBAR: Fixed to viewport height on desktop with Logout pinned at bottom */}
-        <aside className="w-full sm:w-56 md:w-60 lg:w-64 shrink-0 bg-gradient-to-b from-[#9c81a9] via-[#9285b3] to-[#7e84bc] text-white flex flex-col justify-between py-4 sm:overflow-y-auto">
+    <div className="min-h-screen sm:h-screen bg-gradient-to-br from-[#c9e0fa] via-[#e7f0fd] to-[#d7e7fb] p-2 sm:p-4 text-slate-800 sm:overflow-hidden">
+      <div className="animate-page-enter mx-auto max-w-[1360px] h-full rounded-[28px] bg-[#f4f8fe] border border-white shadow-[0_24px_60px_rgba(30,58,138,0.14)] overflow-hidden flex flex-col sm:flex-row">
+        {/* LEFT SIDEBAR: Clean White Navigation matching Sky-Blue & Midnight Navy Login */}
+        <aside className="w-full sm:w-56 md:w-60 lg:w-64 shrink-0 bg-white/95 border-b sm:border-b-0 sm:border-r border-[#dce8fa] text-slate-700 flex flex-col justify-between py-4 sm:overflow-y-auto shadow-[4px_0_24px_rgba(30,58,138,0.05)]">
           <div>
             {/* Logged-in User Profile at Top */}
-            <div className="px-4 pb-3.5 flex flex-col items-center text-center border-b border-white/15">
-              <div className="relative h-14 w-14 rounded-full p-0.5 bg-gradient-to-tr from-[#f7d8b5] via-white to-[#C5ADC5] shadow-md">
-                <img
-                  src="/images/login-character-cutout.png"
-                  alt={authUser.name}
-                  className="h-full w-full rounded-full object-cover object-top bg-[#faf3eb]"
-                />
+            <div className="px-4 pb-3.5 flex flex-col items-center text-center border-b border-slate-100">
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#182138] text-white text-base font-bold shadow-[0_8px_20px_rgba(24,33,56,0.22)]">
+                {(authUser.name || 'U').slice(0, 2).toUpperCase()}
               </div>
-              <h2 className="mt-2.5 text-sm font-bold tracking-wider uppercase text-white">
+              <h2 className="mt-2.5 text-sm font-bold tracking-wide text-slate-900 uppercase">
                 {authUser.name}
               </h2>
-              <p className="text-[11px] text-white/80 truncate max-w-full mt-0.5">
+              <p className="text-[11px] text-slate-500 truncate max-w-full mt-0.5">
                 {authUser.email}
               </p>
-              <span className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-white/20 px-2.5 py-0.5 text-[10px] font-semibold text-white">
-                <ShieldCheck className="h-3 w-3" />
+              <span
+                className={`mt-1.5 inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10px] font-semibold ${
+                  isAdmin
+                    ? 'bg-[#e8f1fd] text-[#182138] border-[#c7ddf9]'
+                    : 'bg-slate-100 text-slate-600 border-slate-200'
+                }`}
+              >
+                <ShieldCheck className="h-3 w-3 text-[#2563eb]" />
                 {isAdmin ? ts.adminAccess : ts.commuterViewOnly}
               </span>
             </div>
 
-            {/* 6 Vertical Feature Tabs (Curved White Cut-out Active Pill) */}
-            <nav className="mt-3.5 pl-3.5 space-y-1">
+            {/* 6 Vertical Feature Tabs (Soft Sky-Blue Active Pill) */}
+            <nav className="mt-3.5 px-3 space-y-1">
               {NAV_TABS.map((tab) => {
                 const Icon = tab.icon;
                 const isActive = activeTab === tab.id;
                 return (
                   <button
                     key={tab.id}
-                    onClick={() => setActiveTab(tab.id)}
-                    className={`w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-semibold tracking-wide transition cursor-pointer ${
+                    onClick={() => selectTab(tab.id)}
+                    className={`w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs font-semibold tracking-wide transition cursor-pointer rounded-xl ${
                       isActive
-                        ? 'bg-[#f6f5fa] text-slate-900 rounded-l-full shadow-sm'
-                        : 'text-white/90 hover:bg-white/15 rounded-l-full'
+                        ? 'bg-gradient-to-r from-[#e8f1fd] to-[#dbeafe] text-[#182138] border border-[#bfdbfe] shadow-[0_6px_16px_rgba(37,99,235,0.10)]'
+                        : 'text-slate-600 hover:bg-[#f1f6fd] hover:text-slate-900 border border-transparent'
                     }`}
                   >
-                    <Icon className={`h-4 w-4 shrink-0 ${isActive ? 'text-[#8469a6]' : 'text-white/85'}`} />
+                    <Icon className={`h-4 w-4 shrink-0 ${isActive ? 'text-[#2563eb]' : 'text-slate-400'}`} />
                     <span className="truncate">{t.nav[tab.id] || tab.label}</span>
                   </button>
                 );
@@ -338,24 +412,24 @@ export default function App() {
             </nav>
           </div>
 
-          {/* Bottom Sidebar Footer: Language Switcher + Emergency Helplines + Pinned LOGOUT */}
-          <div className="px-4 space-y-2.5">
+          {/* Bottom Sidebar Footer: Language Switcher + Emergency Helplines + Sleek Dark Navy LOGOUT */}
+          <div className="px-3.5 space-y-2.5 mt-4 sm:mt-0">
             {/* Language Switcher Pill */}
-            <div className="rounded-xl bg-white/10 border border-white/15 px-2.5 py-2">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-amber-200 flex items-center gap-1 mb-1.5">
-                <Globe className="h-3 w-3" />
+            <div className="rounded-xl bg-[#f1f6fd] border border-[#dce8fa] px-2.5 py-2">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-[#1e3a8a] flex items-center gap-1 mb-1.5">
+                <Globe className="h-3 w-3 text-[#2563eb]" />
                 {ts.language}
               </p>
-              <div className="grid grid-cols-3 gap-1 rounded-full bg-white/15 p-0.5">
+              <div className="grid grid-cols-3 gap-1 rounded-lg bg-white border border-[#dce8fa] p-0.5">
                 {LANGUAGES.map((l) => (
                   <button
                     key={l.id}
                     type="button"
                     onClick={() => handleLanguageChange(l.id)}
-                    className={`rounded-full px-1.5 py-1 text-[11px] font-bold transition cursor-pointer truncate ${
+                    className={`rounded-md px-1.5 py-1 text-[11px] font-bold transition cursor-pointer truncate ${
                       language === l.id
-                        ? 'bg-white text-slate-900 shadow-xs'
-                        : 'text-white/90 hover:text-white'
+                        ? 'bg-[#182138] text-white shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900'
                     }`}
                   >
                     {l.label}
@@ -364,24 +438,24 @@ export default function App() {
               </div>
             </div>
 
-            <div className="rounded-xl bg-white/10 border border-white/15 px-3 py-2">
-              <p className="text-[10px] font-bold tracking-wider uppercase text-amber-200 flex items-center gap-1 mb-1">
-                <PhoneCall className="h-3 w-3" />
+            <div className="rounded-xl bg-[#f1f6fd] border border-[#dce8fa] px-3 py-2">
+              <p className="text-[10px] font-bold tracking-wider uppercase text-[#1e3a8a] flex items-center gap-1 mb-1">
+                <PhoneCall className="h-3 w-3 text-[#2563eb]" />
                 {ts.emergencyHelplines}
               </p>
-              <div className="flex items-center justify-between text-[10px] font-semibold text-white/90">
+              <div className="flex items-center justify-between text-[10px] font-semibold text-slate-700">
                 <span>{ts.police}</span>
                 <span>{ts.patrol}</span>
                 <span>{ts.ems}</span>
               </div>
             </div>
 
-            <div className="pt-2 border-t border-white/15">
+            <div className="pt-1.5 border-t border-slate-100">
               <button
                 onClick={handleLogout}
-                className="w-full flex items-center justify-center gap-2 rounded-xl bg-white/12 hover:bg-white/22 px-3 py-2 text-xs font-bold tracking-wider text-white transition cursor-pointer shadow-xs"
+                className="w-full flex items-center justify-center gap-2 rounded-xl bg-[#182138] hover:bg-[#232f4f] px-3 py-2.5 text-xs font-bold tracking-wider text-white transition cursor-pointer shadow-[0_8px_18px_rgba(24,33,56,0.20)]"
               >
-                <LogOut className="h-4 w-4 shrink-0 text-amber-200" />
+                <LogOut className="h-4 w-4 shrink-0 text-[#93c5fd]" />
                 <span>{ts.logout}</span>
               </button>
             </div>
@@ -395,11 +469,11 @@ export default function App() {
               {th.loadingDashboard}
             </Card>
           ) : (
-            <>
+            <div key={activeTab} className={tabTransitionClass}>
               {activeTab === 'home' && overview && (
                 <div className="space-y-4">
-                  {/* Top Horizontal Route Search Pill Card (matching top search bar of screenshot) */}
-                  <Card className="p-4 sm:p-5 border-0 shadow-[0_10px_28px_rgba(120,105,155,0.10)]">
+                  {/* Top Horizontal Route Search Pill Card */}
+                  <Card className="p-4 sm:p-5">
                     <form
                       onSubmit={(e) => {
                         e.preventDefault();
@@ -408,9 +482,18 @@ export default function App() {
                       className="space-y-3"
                     >
                       <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
-                        {/* From / Swap / To */}
-                        <div className="md:col-span-7 flex items-center gap-2 rounded-full bg-[#eef0f7] px-3 py-1.5 min-w-0">
-                          <MapPin className="h-4 w-4 text-[#8469a6] shrink-0 ml-1" />
+                        {/* From / GPS Detect / Swap / To */}
+                        <div className="md:col-span-7 flex items-center gap-2 rounded-full bg-[#f1f6fd] border border-[#dce8fa] px-3 py-1.5 min-w-0">
+                          <button
+                            type="button"
+                            onClick={handleDetectCurrentLocation}
+                            disabled={locatingGps}
+                            title="Detect Current Location (GPS)"
+                            aria-label="Detect Current Location"
+                            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white border border-[#c7ddf9] text-[#2563eb] hover:bg-[#e8f1fd] disabled:opacity-50 cursor-pointer"
+                          >
+                            <LocateFixed className={`h-3.5 w-3.5 ${locatingGps ? 'animate-spin' : ''}`} />
+                          </button>
                           <select
                             aria-label="From Zone"
                             value={originId}
@@ -427,11 +510,11 @@ export default function App() {
                             type="button"
                             onClick={handleSwapZones}
                             title="Swap Origin & Destination"
-                            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#8d749f] text-white hover:opacity-90 cursor-pointer"
+                            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#182138] hover:bg-[#232f4f] text-white cursor-pointer shadow-xs"
                           >
                             <ArrowLeftRight className="h-3.5 w-3.5" />
                           </button>
-                          <MapPin className="h-4 w-4 text-[#6d71ab] shrink-0" />
+                          <MapPin className="h-4 w-4 text-[#182138] shrink-0" />
                           <select
                             aria-label="To Zone"
                             value={destId}
@@ -448,12 +531,12 @@ export default function App() {
 
                         {/* Live Summary Pills */}
                         <div className="md:col-span-5 grid grid-cols-2 gap-2.5">
-                          <div className="flex items-center justify-center gap-1.5 rounded-full bg-[#eef0f7] px-3 py-2 text-xs font-semibold text-slate-700 whitespace-nowrap">
-                            <Car className="h-4 w-4 text-[#8469a6] shrink-0" />
+                          <div className="flex items-center justify-center gap-1.5 rounded-full bg-[#f1f6fd] border border-[#dce8fa] px-3 py-2 text-xs font-semibold text-slate-700 whitespace-nowrap">
+                            <Car className="h-4 w-4 text-[#2563eb] shrink-0" />
                             <span>{overview.total_active_vehicles} {th.vehiclesCount}</span>
                           </div>
-                          <div className="flex items-center justify-center gap-1.5 rounded-full bg-[#eef0f7] px-3 py-2 text-xs font-semibold text-slate-700 whitespace-nowrap">
-                            <Gauge className="h-4 w-4 text-[#6d71ab] shrink-0" />
+                          <div className="flex items-center justify-center gap-1.5 rounded-full bg-[#f1f6fd] border border-[#dce8fa] px-3 py-2 text-xs font-semibold text-slate-700 whitespace-nowrap">
+                            <Gauge className="h-4 w-4 text-[#182138] shrink-0" />
                             <span>{overview.avg_city_speed_kmh} km/h {th.avgLabel}</span>
                           </div>
                         </div>
@@ -461,7 +544,7 @@ export default function App() {
 
                       {/* Second Row: Route Preference Segmented Pills + Search Button */}
                       <div className="flex flex-wrap items-center justify-between gap-3">
-                        <div className="inline-flex rounded-full bg-[#eef0f7] p-1">
+                        <div className="inline-flex rounded-full bg-[#f1f6fd] border border-[#dce8fa] p-1">
                           {[
                             { id: 'fastest', label: th.fastestRoute },
                             { id: 'safest', label: th.safestRoute },
@@ -476,7 +559,7 @@ export default function App() {
                               }}
                               className={`rounded-full px-3.5 py-1.5 text-[11px] font-bold transition cursor-pointer ${
                                 priority === opt.id
-                                  ? 'bg-[#8d749f] text-white shadow-xs'
+                                  ? 'bg-white text-[#182138] shadow-sm border border-[#c7ddf9]'
                                   : 'text-slate-600 hover:text-slate-900'
                               }`}
                             >
@@ -486,14 +569,19 @@ export default function App() {
                         </div>
 
                         <div className="flex items-center gap-2.5">
-                          <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-[#f4eef6] px-3.5 py-1.5 text-xs font-semibold text-slate-700">
+                          <button
+                            type="button"
+                            onClick={() => selectTab('accidents')}
+                            title={th.viewAll}
+                            className="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-rose-50 hover:bg-rose-100 border border-rose-100 px-3.5 py-1.5 text-xs font-semibold text-rose-700 transition cursor-pointer"
+                          >
                             <AlertTriangle className="h-3.5 w-3.5 text-rose-500" />
                             {overview.active_accidents} {th.activeAlerts}
-                          </span>
+                          </button>
                           <button
                             type="submit"
                             disabled={findingRoute}
-                            className="rounded-full bg-gradient-to-r from-[#C5ADC5] to-[#B2B5E0] px-7 py-2 text-xs font-bold uppercase tracking-wider text-slate-900 shadow-sm hover:opacity-95 disabled:opacity-50 cursor-pointer"
+                            className="rounded-full bg-[#182138] hover:bg-[#232f4f] px-7 py-2 text-xs font-bold uppercase tracking-wider text-white shadow-[0_8px_18px_rgba(24,33,56,0.20)] disabled:opacity-50 cursor-pointer"
                           >
                             {findingRoute ? th.finding : th.findRoute}
                           </button>
@@ -506,8 +594,8 @@ export default function App() {
                   {routeResult && (
                     <div
                       ref={routeCardRef}
-                      className={`rounded-3xl bg-gradient-to-r from-[#7d6896] via-[#7674a6] to-[#686da3] text-white p-4 sm:p-5 shadow-[0_18px_40px_rgba(105,90,145,0.24)] transition duration-300 ${
-                        routeFlash ? 'ring-4 ring-amber-200/80' : ''
+                      className={`animate-route-reveal rounded-[24px] bg-gradient-to-r from-[#182138] via-[#1f2c4d] to-[#283a63] text-white p-4 sm:p-5 shadow-[0_18px_40px_rgba(24,33,56,0.24)] transition duration-300 ${
+                        routeFlash ? 'ring-4 ring-sky-200/80' : ''
                       }`}
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/15">
@@ -595,132 +683,103 @@ export default function App() {
                     </div>
                   )}
 
-                  {/* 2-Column Workspace: Zone Results List (Left) + Alerts & Charts (Right) */}
-                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-                    {/* Left Column: Zone Results + Charts */}
-                    <div className="lg:col-span-8 space-y-5">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <h1 className="text-sm font-bold tracking-wide uppercase text-slate-800">
-                          {th.zonesHeading} ({filteredZones.length})
-                        </h1>
-                        <div className="flex items-center gap-2">
-                          {[
-                            { id: 'all', label: th.allZones },
-                            { id: 'smooth', label: th.smoothFlow },
-                            { id: 'busy', label: th.highTraffic },
-                          ].map((f) => (
-                            <button
-                              key={f.id}
-                              onClick={() => setZoneFilter(f.id)}
-                              className={`rounded-full px-3.5 py-1 text-[11px] font-semibold transition cursor-pointer ${
-                                zoneFilter === f.id
-                                  ? 'bg-[#8d749f] text-white'
-                                  : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
-                              }`}
-                            >
-                              {f.label}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
+                  {/* Row 2: Live Vijayawada Map (Left) + Vehicles Currently on Road (Right) */}
+                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+                    <div className="lg:col-span-8 flex flex-col [&>*]:flex-1">
+                      <VijayawadaLiveMap
+                        zones={zones}
+                        originId={originId}
+                        destId={destId}
+                        mapPickMode={mapPickMode}
+                        onMapPickModeChange={setMapPickMode}
+                        language={language}
+                        onSelectZone={handleMapZoneClick}
+                      />
+                    </div>
+                    <div className="lg:col-span-4 flex flex-col [&>*]:flex-1">
+                      <VehicleMixDonutChart breakdown={overview.vehicle_type_breakdown} language={language} />
+                    </div>
+                  </div>
 
-                      {/* Ticket-style Horizontal Zone Cards */}
-                      <div className="space-y-3">
-                        {filteredZones.map((z) => (
-                          <div
-                            key={z.zone_id}
-                            className="rounded-2xl bg-white px-5 py-4 shadow-[0_6px_20px_rgba(130,115,165,0.08)] border border-slate-100 flex flex-wrap items-center justify-between gap-4 hover:border-[#B2B5E0] transition"
+                  {/* Row 3: Spacious 2-Column Vijayawada Zones Grid */}
+                  <div className="space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h1 className="text-sm font-bold tracking-wide uppercase text-slate-800">
+                        {th.zonesHeading} ({filteredZones.length})
+                      </h1>
+                      <div className="flex items-center gap-2">
+                        {[
+                          { id: 'all', label: th.allZones },
+                          { id: 'smooth', label: th.smoothFlow },
+                          { id: 'busy', label: th.highTraffic },
+                        ].map((f) => (
+                          <button
+                            key={f.id}
+                            onClick={() => setZoneFilter(f.id)}
+                            className={`rounded-full px-3.5 py-1 text-[11px] font-semibold transition cursor-pointer ${
+                              zoneFilter === f.id
+                                ? 'bg-[#182138] text-white shadow-xs'
+                                : 'bg-white text-slate-600 border border-[#dce8fa] hover:bg-[#f1f6fd]'
+                            }`}
                           >
-                            <div className="min-w-[180px] flex-1">
+                            {f.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                      {filteredZones.map((z) => (
+                        <div
+                          key={z.zone_id}
+                          className="rounded-2xl bg-white/95 px-5 py-4 shadow-[0_8px_22px_rgba(30,58,138,0.06)] border border-white flex flex-col justify-between gap-3 hover:border-[#bfdbfe] transition"
+                        >
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="min-w-0">
                               <div className="flex items-center gap-2">
-                                <span className="h-2.5 w-2.5 rounded-full bg-gradient-to-r from-[#C5ADC5] to-[#B2B5E0]" />
-                                <p className="text-sm font-bold text-slate-900">
+                                <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-[#2563eb]" />
+                                <p className="text-sm font-bold text-slate-900 truncate">
                                   {translateZoneName(z.zone_name, language)}
                                 </p>
                               </div>
-                              <p className="text-xs text-slate-500 mt-0.5 line-clamp-1">
+                              <p className="text-xs text-slate-500 mt-1 line-clamp-1">
                                 {translateZoneDetails(z.zone_id, z.area_details, language)}
                               </p>
                             </div>
+                            <StatusBadge level={z.congestion_level} lang={language} />
+                          </div>
 
-                            <div className="flex items-center gap-6 text-center">
+                          <div className="flex items-center justify-between gap-3 pt-2.5 border-t border-slate-100">
+                            <div className="flex items-center justify-between w-full gap-4">
                               <div>
                                 <p className="text-sm font-bold text-slate-900">{z.active_vehicles}</p>
                                 <p className="text-[10px] uppercase text-slate-400 font-semibold">{th.vehiclesUpper}</p>
                               </div>
-                              <div className="text-xs text-slate-400 font-medium">
-                                <p className="text-slate-800 font-bold text-sm">{z.avg_speed_kmh} km/h</p>
+                              <div>
+                                <p className="text-sm font-bold text-slate-800">{z.avg_speed_kmh} km/h</p>
                                 <p className="text-[10px] uppercase text-slate-400 font-semibold">{th.avgSpeedUpper}</p>
                               </div>
                               <div>
-                                <p className="text-sm font-bold text-slate-900">{z.congestion_score}/100</p>
+                                <p className="text-sm font-bold text-slate-900">{z.congestion_score}%</p>
                                 <p className="text-[10px] uppercase text-slate-400 font-semibold">{th.scoreUpper}</p>
                               </div>
                             </div>
-
-                            <div className="flex items-center gap-2.5">
-                              <StatusBadge level={z.congestion_level} lang={language} />
-                              <button
-                                onClick={() => {
-                                  setOriginId(z.zone_id);
-                                  const nextDest = z.zone_id === 5 ? 1 : 5;
-                                  setDestId(nextDest);
-                                  runRouteSearch(z.zone_id, nextDest, priority);
-                                }}
-                                className="rounded-full bg-[#C5ADC5]/40 hover:bg-[#C5ADC5]/70 px-3.5 py-1.5 text-[11px] font-bold text-slate-900 transition cursor-pointer"
-                              >
-                                {th.routeBtn}
-                              </button>
-                            </div>
                           </div>
-                        ))}
-                      </div>
 
-                      {/* Live Vijayawada Junction Map */}
-                      <VijayawadaLiveMap
-                        zones={zones}
-                        language={language}
-                        onSelectZone={(zid) => {
-                          setOriginId(zid);
-                          const nextDest = zid === 5 ? 1 : 5;
-                          setDestId(nextDest);
-                          runRouteSearch(zid, nextDest, priority);
-                        }}
-                      />
-                    </div>
-
-                    {/* Right Column: Active Road Alerts & Vehicle Mix */}
-                    <div className="lg:col-span-4 space-y-4">
-                      <Card className="p-4">
-                        <div className="flex items-center justify-between mb-3">
-                          <h3 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
-                            <AlertTriangle className="h-4 w-4 text-rose-500" />
-                            {th.activeRoadAlerts}
-                          </h3>
-                          <button
-                            onClick={() => setActiveTab('accidents')}
-                            className="text-xs font-semibold text-[#8469a6] hover:underline cursor-pointer"
-                          >
-                            {th.viewAll}
-                          </button>
+                          <div className="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
+                            <div
+                              className={`h-full rounded-full transition-all duration-500 ${
+                                z.congestion_score >= 70
+                                  ? 'bg-rose-500'
+                                  : z.congestion_score >= 45
+                                    ? 'bg-amber-500'
+                                    : 'bg-emerald-500'
+                              }`}
+                              style={{ width: `${Math.min(100, Math.max(5, z.congestion_score))}%` }}
+                            />
+                          </div>
                         </div>
-                        <div className="space-y-2.5">
-                          {(overview.recent_accidents || []).slice(0, 3).map((a) => (
-                            <div key={a.accident_id} className="rounded-xl border border-slate-200 p-2.5">
-                              <div className="flex items-start justify-between gap-2">
-                                <p className="text-xs font-semibold text-slate-900">{a.location}</p>
-                                <StatusBadge level={a.status} lang={language} />
-                              </div>
-                              <div className="mt-1 flex items-center justify-between text-[11px] text-slate-500">
-                                <span>{t.badges?.[a.severity] || a.severity}</span>
-                                <span>{formatTimeAgo(a.time)}</span>
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      </Card>
-
-                      <VehicleMixDonutChart breakdown={overview.vehicle_type_breakdown} language={language} />
+                      ))}
                     </div>
                   </div>
                 </div>
@@ -762,7 +821,7 @@ export default function App() {
                   notify={notify}
                 />
               )}
-            </>
+            </div>
           )}
         </main>
       </div>
@@ -773,7 +832,7 @@ export default function App() {
           className={`fixed bottom-5 right-5 z-50 rounded-xl border px-4 py-2.5 text-sm font-medium shadow-lg ${
             toast.type === 'error'
               ? 'border-rose-300 bg-rose-50 text-rose-800'
-              : 'border-[#C5ADC5] bg-white text-slate-900'
+              : 'border-[#c7ddf9] bg-white text-slate-900'
           }`}
         >
           {toast.message}

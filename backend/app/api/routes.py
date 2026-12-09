@@ -82,6 +82,39 @@ def require_admin(current_user: dict = Depends(require_current_user)) -> dict:
     return current_user
 
 
+def _is_admin_caller(
+    authorization: Optional[str],
+    dao: TrafficDAO,
+    settings: Settings,
+) -> bool:
+    if not authorization or not authorization.lower().startswith("bearer "):
+        return False
+    token = authorization.split(" ", 1)[1].strip()
+    decoded = decode_access_token(token, settings.app_secret)
+    if not decoded:
+        return False
+    user_row = dao.get_user_by_email(decoded["email"])
+    return bool(user_row and user_row.get("role") == "Admin")
+
+
+def _sanitize_accident(row: dict, is_admin: bool) -> dict:
+    clean = dict(row)
+    has_photo = bool(clean.get("photo_url"))
+    clean["has_photo"] = has_photo
+    if not is_admin:
+        clean["photo_url"] = None
+    return clean
+
+
+def _mask_plate(plate: str) -> str:
+    parts = (plate or "").split("-")
+    if len(parts) >= 3:
+        return f"{parts[0]}-{'*' * len(parts[1])}-{'-'.join(parts[2:])}"
+    if len(plate or "") > 4:
+        return f"{plate[:2]}{'*' * (len(plate) - 4)}{plate[-2:]}"
+    return plate
+
+
 # ---- System & Dashboard ----
 @router.get("/system/status", response_model=SystemStatus, tags=["System"])
 def system_status(dao: TrafficDAO = Depends(get_dao), settings: Settings = Depends(get_settings)):
@@ -94,8 +127,15 @@ def system_status(dao: TrafficDAO = Depends(get_dao), settings: Settings = Depen
 
 
 @router.get("/dashboard/overview", response_model=DashboardOverview, tags=["Dashboard"])
-def dashboard_overview(service: TrafficService = Depends(get_service)):
-    return service.get_dashboard_overview()
+def dashboard_overview(
+    authorization: Optional[str] = Header(None),
+    service: TrafficService = Depends(get_service),
+    settings: Settings = Depends(get_settings),
+):
+    is_admin = _is_admin_caller(authorization, service.dao, settings)
+    data = service.get_dashboard_overview()
+    data["recent_accidents"] = [_sanitize_accident(a, is_admin) for a in data.get("recent_accidents", [])]
+    return data
 
 
 @router.post("/telemetry/simulate", response_model=list[CongestionOut], tags=["Dashboard"])
@@ -175,9 +215,15 @@ def create_authority(
 def list_vehicles(
     zone_id: Optional[int] = Query(None),
     status: Optional[str] = Query(None),
+    authorization: Optional[str] = Header(None),
     dao: TrafficDAO = Depends(get_dao),
+    settings: Settings = Depends(get_settings),
 ):
-    return dao.list_vehicles(zone_id=zone_id, status=status)
+    is_admin = _is_admin_caller(authorization, dao, settings)
+    rows = dao.list_vehicles(zone_id=zone_id, status=status)
+    if is_admin:
+        return rows
+    return [{**r, "license_plate": _mask_plate(r.get("license_plate", ""))} for r in rows]
 
 
 @router.post("/vehicles", response_model=VehicleOut, status_code=201, tags=["Vehicles"])
@@ -220,9 +266,13 @@ def delete_vehicle(
 def list_accidents(
     zone_id: Optional[int] = Query(None),
     status: Optional[str] = Query(None),
+    authorization: Optional[str] = Header(None),
     dao: TrafficDAO = Depends(get_dao),
+    settings: Settings = Depends(get_settings),
 ):
-    return dao.list_accidents(zone_id=zone_id, status=status)
+    is_admin = _is_admin_caller(authorization, dao, settings)
+    rows = dao.list_accidents(zone_id=zone_id, status=status)
+    return [_sanitize_accident(r, is_admin) for r in rows]
 
 
 @router.post("/accidents", response_model=AccidentOut, status_code=201, tags=["Accidents"])
@@ -231,7 +281,7 @@ def create_accident(
     service: TrafficService = Depends(get_service),
     _: dict = Depends(require_admin),
 ):
-    return service.report_accident(payload.model_dump())
+    return _sanitize_accident(service.report_accident(payload.model_dump()), is_admin=True)
 
 
 @router.patch("/accidents/{accident_id}", response_model=AccidentOut, tags=["Accidents"])
@@ -244,7 +294,7 @@ def update_accident(
     updated = service.edit_accident(accident_id, payload.model_dump(exclude_none=True))
     if not updated:
         raise HTTPException(status_code=404, detail="Accident record not found")
-    return updated
+    return _sanitize_accident(updated, is_admin=True)
 
 
 @router.delete("/accidents/{accident_id}", tags=["Accidents"])
@@ -388,6 +438,18 @@ def login_user(
     user_row = dao.get_user_by_email(payload.email)
     if not user_row or not verify_password(payload.password, user_row["password_hash"]):
         raise HTTPException(status_code=401, detail="Invalid email or password")
+
+    role = user_row.get("role", "User")
+    if payload.account_type == "authority" and role != "Admin":
+        raise HTTPException(
+            status_code=403,
+            detail="This account is registered as a Commuter. Select Commuter login or use a Traffic Authority account.",
+        )
+    if payload.account_type == "commuter" and role == "Admin":
+        raise HTTPException(
+            status_code=403,
+            detail="This is a Traffic Authority account. Please select Traffic Authority to log in.",
+        )
 
     public = _public_user(user_row)
     token = create_access_token(public, settings.app_secret)

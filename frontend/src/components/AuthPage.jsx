@@ -1,7 +1,255 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Eye, EyeOff, Globe, KeyRound, Lock, Mail, ShieldCheck, User } from 'lucide-react';
 import { api } from '../api/client';
 import { LANGUAGES, getText } from '../i18n/translations';
+
+const GREET_BY_LANG = {
+  en: 'Hi Vijayawada people!',
+  te: 'హాయ్ విజయవాడ!',
+  hi: 'हाय विजयवाड़ा!',
+};
+
+function TrafficOfficerAIBot({ passwordFocused, language }) {
+  const containerRef = useRef(null);
+  const [eyeOffset, setEyeOffset] = useState({ x: 0, y: 0 });
+  const [waving, setWaving] = useState(true);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setWaving(false), 3500);
+    return () => clearTimeout(timer);
+  }, []);
+
+  useEffect(() => {
+    const handleMove = (e) => {
+      if (!containerRef.current) return;
+      const rect = containerRef.current.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height * 0.44;
+      const dx = e.clientX - cx;
+      const dy = e.clientY - cy;
+      const angle = Math.atan2(dy, dx);
+      const dist = Math.min(1, Math.hypot(dx, dy) / 260);
+      setEyeOffset({
+        x: Math.cos(angle) * 5.5 * dist,
+        y: Math.sin(angle) * 4.4 * dist,
+      });
+    };
+    window.addEventListener('mousemove', handleMove);
+    return () => window.removeEventListener('mousemove', handleMove);
+  }, []);
+
+  return (
+    <div
+      ref={containerRef}
+      onMouseEnter={() => setWaving(true)}
+      onMouseLeave={() => setWaving(false)}
+      className="relative h-full w-full rounded-[20px] overflow-hidden flex flex-col justify-between select-none"
+      style={{
+        background: 'linear-gradient(180deg, #8ec0f6 0%, #c1dcfb 54%, #dcebfa 100%)',
+      }}
+    >
+      {/* Soft Fluffy Clouds Backdrop */}
+      <div className="pointer-events-none absolute top-6 -left-10 h-28 w-44 rounded-full bg-white/65 blur-xl" />
+      <div className="pointer-events-none absolute top-14 -right-8 h-32 w-48 rounded-full bg-white/75 blur-xl" />
+      <div className="pointer-events-none absolute top-32 left-1/4 h-24 w-48 rounded-full bg-white/55 blur-xl" />
+
+      {/* Subtle Vijayawada Road / Skyline Ground Curve */}
+      <svg
+        viewBox="0 0 420 140"
+        className="pointer-events-none absolute inset-x-0 bottom-0 w-full"
+        aria-hidden="true"
+      >
+        <path
+          d="M0 140 L0 95 L32 95 L32 70 L66 70 L66 102 L98 102 L98 58 L138 58 L138 92 L176 92 L176 74 L214 74 L214 100 L256 100 L256 64 L294 64 L294 94 L334 94 L334 54 L374 54 L374 84 L420 84 L420 140 Z"
+          fill="#9abbe7"
+          opacity="0.45"
+        />
+        <path d="M0 108 Q210 78 420 108 L420 140 L0 140 Z" fill="#2c3d59" opacity="0.88" />
+        <path d="M0 118 Q210 92 420 118" fill="none" stroke="#93b4e2" strokeWidth="2.5" strokeDasharray="10 10" opacity="0.6" />
+      </svg>
+
+      {/* Top Friendly Speech Pill */}
+      <div className="relative z-20 pt-4 px-4 flex justify-center">
+        <div className="inline-flex items-center gap-2 rounded-full bg-white/95 border border-white px-3.5 py-1.5 text-[11px] font-semibold text-[#182138] shadow-[0_8px_20px_rgba(30,58,138,0.14)]">
+          <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+          <span>{GREET_BY_LANG[language] || GREET_BY_LANG.en}</span>
+        </div>
+      </div>
+
+      {/* Big, Bold Centered Interactive Traffic Officer AI Bot */}
+      <div className="relative z-10 flex-1 flex items-center justify-center px-3 -mt-2">
+        <style>{`
+          @keyframes officerFloat {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-5px); }
+          }
+          @keyframes officerWave {
+            0%, 100% { transform: rotate(0deg); }
+            25% { transform: rotate(-18deg); }
+            50% { transform: rotate(10deg); }
+            75% { transform: rotate(-14deg); }
+          }
+        `}</style>
+        <svg
+          viewBox="0 0 260 270"
+          className="w-72 h-72 sm:w-80 sm:h-80 drop-shadow-[0_18px_26px_rgba(15,23,42,0.34)]"
+          style={{ animation: 'officerFloat 3.6s ease-in-out infinite' }}
+        >
+          <defs>
+            <linearGradient id="botShell" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#ffffff" />
+              <stop offset="65%" stopColor="#f0f4ff" />
+              <stop offset="100%" stopColor="#d7e2fc" />
+            </linearGradient>
+            <linearGradient id="officerNavy" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#26365e" />
+              <stop offset="55%" stopColor="#1b2645" />
+              <stop offset="100%" stopColor="#10182e" />
+            </linearGradient>
+            <linearGradient id="officerCobalt" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#6c87ff" />
+              <stop offset="100%" stopColor="#3b5bdb" />
+            </linearGradient>
+            <linearGradient id="botVisor" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#1b2440" />
+              <stop offset="100%" stopColor="#0f162a" />
+            </linearGradient>
+            <linearGradient id="goldBadge" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#fde68a" />
+              <stop offset="60%" stopColor="#f59e0b" />
+              <stop offset="100%" stopColor="#d97706" />
+            </linearGradient>
+          </defs>
+
+          {/* Left Arm in Dark Navy Uniform + White Officer Glove */}
+          <rect x="40" y="152" width="25" height="54" rx="12.5" fill="url(#officerNavy)" stroke="#334575" strokeWidth="1.5" />
+          <rect x="40" y="191" width="25" height="6" rx="2" fill="#6c87ff" />
+          <circle cx="52.5" cy="208" r="11" fill="#ffffff" stroke="#d0dcfa" strokeWidth="1.5" />
+
+          {/* Right Waving Arm ("Hi!") in Officer Uniform + White Glove */}
+          <g
+            style={{
+              transformOrigin: '198px 162px',
+              animation: waving ? 'officerWave 0.72s ease-in-out infinite' : 'none',
+            }}
+          >
+            <rect
+              x="192"
+              y="116"
+              width="25"
+              height="54"
+              rx="12.5"
+              transform="rotate(24 204 143)"
+              fill="url(#officerNavy)"
+              stroke="#334575"
+              strokeWidth="1.5"
+            />
+            <rect
+              x="200"
+              y="126"
+              width="25"
+              height="5.5"
+              rx="2"
+              transform="rotate(24 212 129)"
+              fill="#6c87ff"
+            />
+            <circle cx="218" cy="113" r="11.5" fill="#ffffff" stroke="#d0dcfa" strokeWidth="1.5" />
+          </g>
+
+          {/* Officer Uniform Jacket Torso */}
+          <rect x="68" y="146" width="124" height="96" rx="34" fill="url(#officerNavy)" stroke="#314373" strokeWidth="2" />
+
+          {/* Shoulder Epaulettes with Officer Stripes */}
+          <rect x="66" y="148" width="25" height="10" rx="5" fill="#2c3e6e" stroke="#6c87ff" strokeWidth="1.2" />
+          <line x1="72" y1="150" x2="72" y2="156" stroke="#fbbf24" strokeWidth="2" strokeLinecap="round" />
+          <line x1="78" y1="150" x2="78" y2="156" stroke="#fbbf24" strokeWidth="2" strokeLinecap="round" />
+
+          <rect x="169" y="148" width="25" height="10" rx="5" fill="#2c3e6e" stroke="#6c87ff" strokeWidth="1.2" />
+          <line x1="181" y1="150" x2="181" y2="156" stroke="#fbbf24" strokeWidth="2" strokeLinecap="round" />
+          <line x1="187" y1="150" x2="187" y2="156" stroke="#fbbf24" strokeWidth="2" strokeLinecap="round" />
+
+          {/* Crisp White Officer Collar + Cobalt Tie */}
+          <polygon points="103,146 130,173 114,173" fill="#f8fafc" />
+          <polygon points="157,146 130,173 146,173" fill="#f8fafc" />
+          <polygon points="125,165 135,165 133,190 130,196 127,190" fill="url(#officerCobalt)" />
+
+          {/* Gold Officer Police Shield Badge */}
+          <path
+            d="M88 176 L102 172 L102 184 C102 191 95 196 95 196 C95 196 88 191 88 184 Z"
+            transform="translate(66, -2)"
+            fill="url(#goldBadge)"
+            stroke="#fff7ed"
+            strokeWidth="1.2"
+          />
+
+          {/* Smart Traffic Signal Control Module */}
+          <rect x="101" y="200" width="58" height="22" rx="11" fill="#0f172a" stroke="#3b5bdb" strokeWidth="1.5" />
+          <circle cx="115" cy="211" r="4.3" fill="#fb7185" />
+          <circle cx="130" cy="211" r="4.3" fill="#fbbf24" />
+          <circle cx="145" cy="211" r="4.3" fill="#34d399" />
+
+          {/* Officer Nameplate */}
+          <rect x="80" y="176" width="38" height="11" rx="4" fill="#eef3ff" />
+          <text x="99" y="183.8" textAnchor="middle" fill="#1e2948" fontSize="6.5" fontWeight="800" letterSpacing="0.5">
+            VJD AI
+          </text>
+
+          {/* Head Shell */}
+          <rect x="62" y="56" width="136" height="96" rx="40" fill="url(#botShell)" stroke="#ffffff" strokeWidth="3" />
+          {/* Side Radio Comms Pods */}
+          <rect x="51" y="88" width="14" height="32" rx="7" fill="url(#officerCobalt)" />
+          <rect x="195" y="88" width="14" height="32" rx="7" fill="url(#officerCobalt)" />
+          <line x1="202" y1="72" x2="202" y2="90" stroke="#4c6ef5" strokeWidth="3" strokeLinecap="round" />
+          <circle cx="202" cy="70" r="4" fill="#34d399" />
+
+          {/* Dark Glossy Interactive Visor */}
+          <rect x="76" y="72" width="108" height="62" rx="25" fill="url(#botVisor)" />
+
+          {/* Interactive Eyes following Mouse Cursor (or closed gently when typing password) */}
+          {passwordFocused ? (
+            <>
+              <path d="M97 103 Q108 94 119 103" fill="none" stroke="#91a7ff" strokeWidth="4" strokeLinecap="round" />
+              <path d="M141 103 Q152 94 163 103" fill="none" stroke="#91a7ff" strokeWidth="4" strokeLinecap="round" />
+            </>
+          ) : (
+            <>
+              <circle cx="108" cy="102" r="15" fill="#eef3ff" />
+              <circle cx={108 + eyeOffset.x} cy={102 + eyeOffset.y} r="8" fill="#1e2948" />
+              <circle cx={105 + eyeOffset.x * 0.7} cy={98 + eyeOffset.y * 0.7} r="3" fill="#ffffff" />
+
+              <circle cx="152" cy="102" r="15" fill="#eef3ff" />
+              <circle cx={152 + eyeOffset.x} cy={102 + eyeOffset.y} r="8" fill="#1e2948" />
+              <circle cx={149 + eyeOffset.x * 0.7} cy={98 + eyeOffset.y * 0.7} r="3" fill="#ffffff" />
+            </>
+          )}
+
+          {/* Friendly Smile */}
+          <path d="M119 121 Q130 127 141 121" fill="none" stroke="#748ffc" strokeWidth="2.8" strokeLinecap="round" />
+
+          {/* Traffic Police Officer Peaked Cap */}
+          <path
+            d="M64 54 L76 22 Q130 10 184 22 L196 54 Z"
+            fill="url(#officerNavy)"
+            stroke="#3b5bdb"
+            strokeWidth="1.5"
+          />
+          <rect x="68" y="49" width="124" height="9" rx="4" fill="url(#officerCobalt)" />
+          <path d="M60 58 Q130 70 200 58 Q130 63 60 58 Z" fill="#0f172a" />
+          <path
+            d="M122 28 L130 24 L138 28 L136 40 L130 44 L124 40 Z"
+            fill="url(#goldBadge)"
+            stroke="#ffffff"
+            strokeWidth="1.2"
+          />
+          <circle cx="130" cy="34" r="2.5" fill="#1b2645" />
+        </svg>
+      </div>
+
+      {/* Clean bottom spacer so Officer Bot sits neatly above the road */}
+      <div className="h-6" />
+    </div>
+  );
+}
 
 export function AuthPage({ onAuthSuccess, language = 'en', onLanguageChange }) {
   const t = getText(language).auth;
@@ -9,6 +257,7 @@ export function AuthPage({ onAuthSuccess, language = 'en', onLanguageChange }) {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [passwordFocused, setPasswordFocused] = useState(false);
   const [accountType, setAccountType] = useState('commuter');
   const [authorityCode, setAuthorityCode] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -34,7 +283,7 @@ export function AuthPage({ onAuthSuccess, language = 'en', onLanguageChange }) {
               account_type: accountType,
               authority_code: accountType === 'authority' ? authorityCode : '',
             })
-          : await api.login({ email, password });
+          : await api.login({ email, password, account_type: accountType });
       onAuthSuccess(res);
     } catch (err) {
       setError(err.message || 'Authentication failed. Please try again.');
@@ -43,237 +292,105 @@ export function AuthPage({ onAuthSuccess, language = 'en', onLanguageChange }) {
     }
   };
 
-  const clayInputStyle = {
-    background: 'linear-gradient(180deg, #efe7df 0%, #f8f2ec 100%)',
-    boxShadow:
-      'inset 0 4px 8px rgba(155, 130, 145, 0.24), inset 0 -2px 5px rgba(255, 255, 255, 0.92), 0 3px 6px rgba(255, 255, 255, 0.7)',
-  };
-
-  const clayCirclePurple = {
-    background: 'radial-gradient(circle at 30% 25%, #e3d0ee 0%, #C5ADC5 48%, #987ab5 100%)',
-    boxShadow:
-      '0 5px 10px rgba(120, 90, 160, 0.35), inset 0 2px 4px rgba(255, 255, 255, 0.75), inset 0 -3px 5px rgba(90, 60, 130, 0.35)',
-  };
-
-  const clayCircleBlue = {
-    background: 'radial-gradient(circle at 30% 25%, #dcdef5 0%, #B2B5E0 50%, #868ac4 100%)',
-    boxShadow:
-      '0 5px 10px rgba(100, 105, 165, 0.35), inset 0 2px 4px rgba(255, 255, 255, 0.75), inset 0 -3px 5px rgba(70, 75, 135, 0.35)',
-  };
-
   return (
     <div
-      className="min-h-screen flex items-center justify-center p-4 relative overflow-hidden"
+      className="min-h-screen flex items-center justify-center p-4 sm:p-6 relative overflow-hidden"
       style={{
-        background: 'linear-gradient(160deg, #d7c3e2 0%, #cbb8dc 48%, #B2B5E0 100%)',
+        background: 'linear-gradient(155deg, #c9e0fa 0%, #e7f0fd 48%, #d7e7fb 100%)',
       }}
     >
-      {/* 3D Soft Clay Hills at bottom like reference image */}
-      <div
-        className="pointer-events-none absolute -bottom-24 -left-16 h-64 w-[420px] rounded-[50%] opacity-80"
-        style={{
-          background: 'radial-gradient(circle at 40% 25%, #dfcee9 0%, #bfa6d6 70%)',
-          boxShadow: 'inset 0 8px 18px rgba(255,255,255,0.45)',
-        }}
-      />
-      <div
-        className="pointer-events-none absolute -bottom-20 -right-12 h-72 w-[460px] rounded-[50%] opacity-85"
-        style={{
-          background: 'radial-gradient(circle at 35% 25%, #d6d9f4 0%, #9fa3d8 75%)',
-          boxShadow: 'inset 0 10px 22px rgba(255,255,255,0.5)',
-        }}
-      />
+      {/* Airy Sky Clouds Behind Floating Card matching Reference Backdrop */}
+      <div className="pointer-events-none absolute -top-24 -left-16 h-80 w-96 rounded-full bg-white/70 blur-3xl" />
+      <div className="pointer-events-none absolute top-12 right-[8%] h-72 w-80 rounded-full bg-white/65 blur-3xl" />
+      <div className="pointer-events-none absolute -bottom-24 left-[18%] h-80 w-96 rounded-full bg-white/60 blur-3xl" />
 
-      {/* 3D Puffy Clay Clouds */}
-      <div
-        className="pointer-events-none hidden sm:block absolute top-24 left-[11%] w-28 h-14 rounded-full"
-        style={{
-          background: 'radial-gradient(circle at 35% 25%, #ffffff 0%, #f1e9f5 75%, #d9cbe3 100%)',
-          boxShadow: '0 14px 24px rgba(105,80,145,0.22), inset 0 -4px 8px rgba(190,170,210,0.45)',
-        }}
-      >
-        <div
-          className="absolute -top-4 left-5 w-14 h-14 rounded-full"
-          style={{ background: 'radial-gradient(circle at 35% 25%, #ffffff 0%, #efe6f4 90%)' }}
-        />
-        <div
-          className="absolute -top-2 right-5 w-10 h-10 rounded-full"
-          style={{ background: 'radial-gradient(circle at 35% 25%, #ffffff 0%, #efe6f4 90%)' }}
-        />
-      </div>
+      {/* Crisp White Padded Outer Split Card matching Reference Frame */}
+      <div className="animate-page-enter relative z-10 w-full max-w-[920px] rounded-[28px] bg-white p-3 sm:p-4 shadow-[0_28px_70px_rgba(30,58,138,0.16)] border border-white grid grid-cols-1 md:grid-cols-12">
+        {/* LEFT FRAMED OFFICER AI PANEL */}
+        <div className="md:col-span-6 min-h-[300px] md:min-h-[510px]">
+          <TrafficOfficerAIBot passwordFocused={passwordFocused} language={language} />
+        </div>
 
-      <div
-        className="pointer-events-none hidden sm:block absolute top-44 right-[12%] w-24 h-12 rounded-full"
-        style={{
-          background: 'radial-gradient(circle at 35% 25%, #ffffff 0%, #eceef8 75%, #d4d7ee 100%)',
-          boxShadow: '0 14px 24px rgba(95,90,150,0.22), inset 0 -4px 8px rgba(175,180,220,0.45)',
-        }}
-      >
-        <div
-          className="absolute -top-3.5 left-4 w-12 h-12 rounded-full"
-          style={{ background: 'radial-gradient(circle at 35% 25%, #ffffff 0%, #eceef8 90%)' }}
-        />
-      </div>
-
-      {/* Center Stage with 3D Clay Potted Plants Flanking the Card */}
-      <div className="relative z-10 flex items-end justify-center w-full max-w-[580px]">
-        {/* Left 3D Shaded Clay Leafy Plant */}
-        <svg
-          viewBox="0 0 110 175"
-          className="hidden sm:block w-24 h-40 -mr-4 mb-3 shrink-0"
-          style={{ filter: 'drop-shadow(0 16px 20px rgba(85,60,120,0.28))' }}
-          aria-hidden="true"
-        >
-          <defs>
-            <radialGradient id="leafGrad" cx="35%" cy="28%" r="70%">
-              <stop offset="0%" stopColor="#bde08f" />
-              <stop offset="60%" stopColor="#8db562" />
-              <stop offset="100%" stopColor="#6c9247" />
-            </radialGradient>
-            <linearGradient id="potGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor="#f3dac1" />
-              <stop offset="55%" stopColor="#dfbc9c" />
-              <stop offset="100%" stopColor="#c59c7b" />
-            </linearGradient>
-          </defs>
-          <path d="M55 126 L55 34" stroke="#6f9448" strokeWidth="5.5" strokeLinecap="round" />
-          <ellipse cx="35" cy="96" rx="18" ry="10" transform="rotate(-28 35 96)" fill="url(#leafGrad)" />
-          <ellipse cx="74" cy="82" rx="18" ry="10" transform="rotate(28 74 82)" fill="url(#leafGrad)" />
-          <ellipse cx="37" cy="60" rx="16" ry="9.5" transform="rotate(-24 37 60)" fill="url(#leafGrad)" />
-          <ellipse cx="72" cy="48" rx="15" ry="9" transform="rotate(25 72 48)" fill="url(#leafGrad)" />
-          <ellipse cx="55" cy="24" rx="11" ry="16" fill="url(#leafGrad)" />
-          <path d="M27 124 H83 L75 168 H35 Z" fill="url(#potGrad)" />
-          <rect x="22" y="118" width="66" height="12" rx="6" fill="url(#potGrad)" />
-        </svg>
-
-        {/* Outer Tall 3D Clay Phone Card */}
-        <div
-          className="relative w-full max-w-[375px] rounded-[40px] px-5 pt-6 pb-6"
-          style={{
-            background: 'linear-gradient(155deg, #fffbf6 0%, #f9f1e8 60%, #f1e5d9 100%)',
-            boxShadow:
-              '0 30px 65px rgba(72, 48, 108, 0.34), inset 5px 6px 14px rgba(255, 255, 255, 0.96), inset -6px -8px 16px rgba(200, 175, 160, 0.45)',
-          }}
-        >
-          {/* Top Language Selector Pills (English / తెలుగు / हिन्दी) */}
-          <div className="flex items-center justify-center gap-1.5 mb-3">
-            <Globe className="h-3.5 w-3.5 text-[#8469a6] mr-0.5" />
-            {LANGUAGES.map((langOpt) => (
-              <button
-                key={langOpt.id}
-                type="button"
-                onClick={() => onLanguageChange?.(langOpt.id)}
-                className={`rounded-full px-3 py-1 text-[11px] font-bold transition cursor-pointer ${
-                  language === langOpt.id
-                    ? 'bg-[#8d749f] text-white shadow-xs'
-                    : 'bg-white/75 text-slate-600 hover:bg-white'
-                }`}
-              >
-                {langOpt.label}
-              </button>
-            ))}
+        {/* RIGHT CLEAN LOGIN / SIGN UP PANEL */}
+        <div className="md:col-span-6 px-5 py-6 sm:px-9 sm:py-7 flex flex-col justify-center bg-white">
+          {/* Top Language Switcher */}
+          <div className="flex items-center justify-center gap-1.5 mb-5">
+            <Globe className="h-3.5 w-3.5 text-[#182138] mr-0.5 shrink-0" />
+            {LANGUAGES.map((lang) => {
+              const active = language === lang.id;
+              return (
+                <button
+                  key={lang.id}
+                  type="button"
+                  onClick={() => onLanguageChange?.(lang.id)}
+                  className={`px-3 py-1 rounded-full text-[11px] font-semibold transition cursor-pointer ${
+                    active
+                      ? 'bg-[#182138] text-white shadow-sm'
+                      : 'bg-[#f1f5fb] text-slate-600 hover:bg-[#e5ecf8] hover:text-slate-900'
+                  }`}
+                >
+                  {lang.label}
+                </button>
+              );
+            })}
           </div>
 
-          {/* 3D Puffy Pink Heart */}
-          <div className="flex justify-center mb-1.5">
-            <span
-              className="inline-flex h-7 w-7 items-center justify-center rounded-full text-sm text-white"
-              style={{
-                background: 'radial-gradient(circle at 30% 25%, #ffb8c6 0%, #f47c96 65%, #d95b78 100%)',
-                boxShadow: '0 4px 10px rgba(220,100,130,0.4), inset 0 2px 3px rgba(255,255,255,0.65)',
-              }}
-            >
-              ♥
-            </span>
-          </div>
-
-          {/* 3D Clay Heading */}
-          <div className="text-center">
-            <div className="inline-flex items-center justify-center gap-2">
-              <svg viewBox="0 0 18 22" className="w-4 h-5 text-amber-400 drop-shadow-xs" aria-hidden="true">
-                <line x1="14" y1="4" x2="5" y2="2" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
-                <line x1="13" y1="11" x2="2" y2="11" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
-                <line x1="14" y1="18" x2="5" y2="20" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
-              </svg>
-              <h1
-                className="text-2xl sm:text-[27px] font-extrabold tracking-tight text-[#8469a6]"
-                style={{ textShadow: '0 2px 0 rgba(255,255,255,0.9), 0 4px 10px rgba(130,100,165,0.22)' }}
-              >
-                {mode === 'login' ? t.welcomeBack : t.createAccount}
-              </h1>
-              <svg viewBox="0 0 18 22" className="w-4 h-5 text-amber-400 drop-shadow-xs" aria-hidden="true">
-                <line x1="4" y1="4" x2="13" y2="2" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
-                <line x1="5" y1="11" x2="16" y2="11" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
-                <line x1="4" y1="18" x2="13" y2="20" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
-              </svg>
-            </div>
-            <p className="text-xs font-medium text-slate-500 mt-1">
-              {mode === 'login' ? t.loginSubtitle : t.signupSubtitle}
+          {/* Clean Heading */}
+          <div key={mode} className="animate-tab-swipe-up">
+          <div className="flex flex-col items-center text-center mb-5">
+            <h1 className="text-2xl font-extrabold uppercase tracking-tight text-slate-900">
+              {mode === 'login' ? t.welcomeBack : t.createAccount}
+            </h1>
+            <p className="text-xs text-slate-500 mt-1">
+              {mode === 'login'
+                ? accountType === 'authority'
+                  ? t.authoritySubtitle
+                  : t.commuterSubtitle
+                : t.signupSubtitle}
             </p>
           </div>
 
-          {/* Seamless 3D Peeking Character */}
-          <div className="relative z-20 -mt-1 -mb-5 flex justify-center pointer-events-none">
-            <img
-              src="/images/login-character-cutout.png"
-              alt="Welcome Character"
-              className="w-48 h-44 object-contain drop-shadow-[0_10px_14px_rgba(95,70,130,0.24)]"
-            />
-          </div>
+          {error && (
+            <div className="mb-3.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700 text-center">
+              {error}
+            </div>
+          )}
 
-          {/* Raised 3D Clay Inner Form Card */}
-          <div
-            className="relative z-10 rounded-[30px] px-5 pt-7 pb-5"
-            style={{
-              background: 'linear-gradient(155deg, #ffffff 0%, #fcf6ef 65%, #f3e8dc 100%)',
-              boxShadow:
-                '0 16px 32px rgba(105, 80, 140, 0.20), inset 4px 4px 10px rgba(255, 255, 255, 0.96), inset -4px -5px 10px rgba(205, 180, 165, 0.35)',
-            }}
-          >
-            {error && (
-              <div className="mb-3 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700 text-center">
-                {error}
-              </div>
-            )}
-
-            <form onSubmit={handleSubmit} className="space-y-3.5">
-              {mode === 'signup' && (
-                <div className="grid grid-cols-2 gap-1.5 rounded-full p-1" style={clayInputStyle}>
-                  {[
-                    { id: 'commuter', label: t.commuterRole, Icon: User },
-                    { id: 'authority', label: t.authorityRole, Icon: ShieldCheck },
-                  ].map(({ id, label, Icon }) => {
-                    const active = accountType === id;
-                    return (
-                      <button
-                        key={id}
-                        type="button"
-                        onClick={() => {
-                          setAccountType(id);
-                          setError('');
-                        }}
-                        className={`flex items-center justify-center gap-1.5 rounded-full py-1.5 text-[11px] font-bold transition cursor-pointer ${
-                          active
-                            ? 'bg-gradient-to-b from-[#cbb3dc] to-[#9985c6] text-white shadow'
-                            : 'text-slate-600 hover:text-slate-900'
-                        }`}
-                      >
-                        <Icon className="h-3.5 w-3.5" />
-                        <span>{label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-
-              {mode === 'signup' && (
-                <div className="flex items-center rounded-full p-1.5" style={clayInputStyle}>
-                  <span
-                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-white"
-                    style={clayCirclePurple}
+          <form onSubmit={handleSubmit} className="space-y-3">
+            <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-[#f3f5f9] p-1 border border-slate-200/80">
+              {[
+                { id: 'commuter', label: t.commuterRole, Icon: User },
+                { id: 'authority', label: t.authorityRole, Icon: ShieldCheck },
+              ].map(({ id, label, Icon }) => {
+                const active = accountType === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => {
+                      setAccountType(id);
+                      setError('');
+                    }}
+                    className={`flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-[11px] font-semibold transition cursor-pointer ${
+                      active
+                        ? 'bg-white text-[#182138] shadow-sm border border-slate-200'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
                   >
-                    <User className="h-4 w-4" />
-                  </span>
+                    <Icon className="h-3.5 w-3.5" />
+                    <span>{label}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {mode === 'signup' && (
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                  {t.fullName}
+                </label>
+                <div className="flex items-center rounded-xl bg-[#f3f5f9] border border-slate-200/80 px-3 py-2 focus-within:border-[#4c6ef5] focus-within:bg-white transition">
+                  <User className="h-4 w-4 text-slate-400 shrink-0" />
                   <input
                     type="text"
                     required
@@ -281,160 +398,120 @@ export function AuthPage({ onAuthSuccess, language = 'en', onLanguageChange }) {
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder={t.fullName}
-                    className="w-full bg-transparent px-3 text-xs sm:text-sm text-slate-700 placeholder-slate-400 focus:outline-none"
+                    className="w-full bg-transparent px-2.5 text-xs sm:text-sm text-slate-800 placeholder-slate-400 focus:outline-none"
                   />
                 </div>
-              )}
+              </div>
+            )}
 
-              <div className="flex items-center rounded-full p-1.5" style={clayInputStyle}>
-                <span
-                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-white"
-                  style={clayCirclePurple}
-                >
-                  <Mail className="h-4 w-4" />
-                </span>
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                {t.email}
+              </label>
+              <div className="flex items-center rounded-xl bg-[#f3f5f9] border border-slate-200/80 px-3 py-2 focus-within:border-[#4c6ef5] focus-within:bg-white transition">
+                <Mail className="h-4 w-4 text-slate-400 shrink-0" />
                 <input
                   type="email"
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder={t.email}
-                  className="w-full bg-transparent px-3 text-xs sm:text-sm text-slate-700 placeholder-slate-400 focus:outline-none"
+                  placeholder={accountType === 'authority' ? t.authorityEmailPlaceholder : t.email}
+                  className="w-full bg-transparent px-2.5 text-xs sm:text-sm text-slate-800 placeholder-slate-400 focus:outline-none"
                 />
               </div>
+            </div>
 
-              <div className="flex items-center rounded-full p-1.5" style={clayInputStyle}>
-                <span
-                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-white"
-                  style={clayCircleBlue}
-                >
-                  <Lock className="h-4 w-4" />
-                </span>
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                {t.password}
+              </label>
+              <div className="flex items-center rounded-xl bg-[#f3f5f9] border border-slate-200/80 px-3 py-2 focus-within:border-[#4c6ef5] focus-within:bg-white transition">
+                <Lock className="h-4 w-4 text-slate-400 shrink-0" />
                 <input
                   type={showPassword ? 'text' : 'password'}
                   required
                   minLength={mode === 'signup' ? 6 : 1}
                   value={password}
+                  onFocus={() => setPasswordFocused(true)}
+                  onBlur={() => setPasswordFocused(false)}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder={mode === 'signup' ? t.passwordMin : t.password}
-                  className="w-full bg-transparent px-3 text-xs sm:text-sm text-slate-700 placeholder-slate-400 focus:outline-none"
+                  className="w-full bg-transparent px-2.5 text-xs sm:text-sm text-slate-800 placeholder-slate-400 focus:outline-none"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword((v) => !v)}
-                  className="pr-2.5 text-slate-400 hover:text-slate-700 cursor-pointer"
+                  className="text-slate-400 hover:text-slate-700 cursor-pointer"
                   aria-label="Toggle password visibility"
                 >
                   {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
               </div>
+            </div>
 
-              {mode === 'signup' && accountType === 'authority' && (
-                <div className="flex items-center rounded-full p-1.5" style={clayInputStyle}>
-                  <span
-                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-white"
-                    style={clayCircleBlue}
-                  >
-                    <KeyRound className="h-4 w-4" />
-                  </span>
+            {mode === 'signup' && accountType === 'authority' && (
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                  {t.authorityCode}
+                </label>
+                <div className="flex items-center rounded-xl bg-[#f3f5f9] border border-slate-200/80 px-3 py-2 focus-within:border-[#4c6ef5] focus-within:bg-white transition">
+                  <KeyRound className="h-4 w-4 text-slate-400 shrink-0" />
                   <input
                     type="text"
                     required
                     value={authorityCode}
                     onChange={(e) => setAuthorityCode(e.target.value)}
                     placeholder={t.authorityCode}
-                    className="w-full bg-transparent px-3 text-xs sm:text-sm text-slate-700 placeholder-slate-400 focus:outline-none"
+                    className="w-full bg-transparent px-2.5 text-xs sm:text-sm text-slate-800 placeholder-slate-400 focus:outline-none"
                   />
                 </div>
-              )}
-
-              <div className="pt-1">
-                <button
-                  type="submit"
-                  disabled={loading}
-                  className="w-full rounded-full py-3 text-sm font-bold text-white transition hover:brightness-105 active:translate-y-0.5 disabled:opacity-50 cursor-pointer"
-                  style={{
-                    background: 'linear-gradient(180deg, #cbb3dc 0%, #b195cf 55%, #9985c6 100%)',
-                    boxShadow:
-                      '0 12px 22px rgba(120, 95, 165, 0.42), inset 0 3px 6px rgba(255, 255, 255, 0.6), inset 0 -4px 7px rgba(85, 55, 125, 0.32)',
-                  }}
-                >
-                  {loading
-                    ? mode === 'login'
-                      ? t.loggingIn
-                      : t.creatingAccount
-                    : mode === 'login'
-                      ? t.loginBtn
-                      : t.signupBtn}
-                </button>
               </div>
-            </form>
+            )}
 
-            {/* Bottom Toggle Only — No Google / Apple / Facebook */}
-            <p className="mt-4 text-center text-xs text-slate-500">
-              {mode === 'login' ? (
-                <>
-                  {t.noAccount}{' '}
-                  <button
-                    type="button"
-                    onClick={() => switchMode('signup')}
-                    className="font-bold text-[#8469a6] hover:underline cursor-pointer"
-                  >
-                    {t.signupBtn}
-                  </button>
-                </>
-              ) : (
-                <>
-                  {t.hasAccount}{' '}
-                  <button
-                    type="button"
-                    onClick={() => switchMode('login')}
-                    className="font-bold text-[#8469a6] hover:underline cursor-pointer"
-                  >
-                    {t.loginBtn}
-                  </button>
-                </>
-              )}
-            </p>
+            <div className="pt-2">
+              <button
+                type="submit"
+                disabled={loading}
+                className="w-full rounded-xl bg-[#182138] hover:bg-[#232f4f] py-2.5 text-sm font-semibold text-white transition active:translate-y-0.5 disabled:opacity-50 cursor-pointer shadow-[0_10px_22px_rgba(24,33,56,0.22)]"
+              >
+                {loading
+                  ? mode === 'login'
+                    ? t.loggingIn
+                    : t.creatingAccount
+                  : mode === 'login'
+                    ? t.loginBtn
+                    : t.signupBtn}
+              </button>
+            </div>
+          </form>
+
+          <p className="mt-5 text-center text-xs text-slate-500">
+            {mode === 'login' ? (
+              <>
+                {t.noAccount}{' '}
+                <button
+                  type="button"
+                  onClick={() => switchMode('signup')}
+                  className="font-semibold text-[#182138] hover:underline cursor-pointer"
+                >
+                  {t.signupBtn}
+                </button>
+              </>
+            ) : (
+              <>
+                {t.hasAccount}{' '}
+                <button
+                  type="button"
+                  onClick={() => switchMode('login')}
+                  className="font-semibold text-[#182138] hover:underline cursor-pointer"
+                >
+                  {t.loginBtn}
+                </button>
+              </>
+            )}
+          </p>
           </div>
         </div>
-
-        {/* Right 3D Shaded Clay Pink Flower Pot */}
-        <svg
-          viewBox="0 0 90 135"
-          className="hidden sm:block w-20 h-32 -ml-4 mb-3 shrink-0"
-          style={{ filter: 'drop-shadow(0 16px 20px rgba(85,60,120,0.28))' }}
-          aria-hidden="true"
-        >
-          <defs>
-            <radialGradient id="petalGrad" cx="35%" cy="30%" r="70%">
-              <stop offset="0%" stopColor="#ffd1db" />
-              <stop offset="65%" stopColor="#f5a2b5" />
-              <stop offset="100%" stopColor="#dc7d93" />
-            </radialGradient>
-            <radialGradient id="centerGrad" cx="35%" cy="30%" r="70%">
-              <stop offset="0%" stopColor="#fef08a" />
-              <stop offset="70%" stopColor="#fbbf24" />
-              <stop offset="100%" stopColor="#d97706" />
-            </radialGradient>
-            <linearGradient id="pinkPotGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor="#f7c4d0" />
-              <stop offset="60%" stopColor="#e597aa" />
-              <stop offset="100%" stopColor="#c7758a" />
-            </linearGradient>
-          </defs>
-          <path d="M45 96 L45 48" stroke="#6f9448" strokeWidth="5" strokeLinecap="round" />
-          <ellipse cx="31" cy="78" rx="12" ry="7" transform="rotate(-25 31 78)" fill="url(#leafGrad)" />
-          <ellipse cx="59" cy="75" rx="12" ry="7" transform="rotate(25 59 75)" fill="url(#leafGrad)" />
-          <circle cx="45" cy="24" r="10.5" fill="url(#petalGrad)" />
-          <circle cx="59" cy="34" r="10.5" fill="url(#petalGrad)" />
-          <circle cx="54" cy="50" r="10.5" fill="url(#petalGrad)" />
-          <circle cx="36" cy="50" r="10.5" fill="url(#petalGrad)" />
-          <circle cx="31" cy="34" r="10.5" fill="url(#petalGrad)" />
-          <circle cx="45" cy="38" r="8" fill="url(#centerGrad)" />
-          <path d="M25 95 H65 L59 128 H31 Z" fill="url(#pinkPotGrad)" />
-          <rect x="21" y="90" width="48" height="10" rx="5" fill="url(#pinkPotGrad)" />
-        </svg>
       </div>
     </div>
   );

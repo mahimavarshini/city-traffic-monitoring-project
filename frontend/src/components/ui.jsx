@@ -4,7 +4,7 @@ import { getText } from '../i18n/translations';
 
 export function Card({ children, className = '' }) {
   return (
-    <div className={`rounded-2xl border border-slate-200/80 bg-white shadow-[0_6px_20px_rgba(148,163,184,0.12)] ${className}`}>
+    <div className={`rounded-[22px] border border-white bg-white/95 shadow-[0_10px_28px_rgba(115,135,180,0.08)] ${className}`}>
       {children}
     </div>
   );
@@ -13,7 +13,7 @@ export function Card({ children, className = '' }) {
 export function StatusBadge({ level, lang = 'en' }) {
   const styles = {
     Low: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-    Moderate: 'bg-[#B2B5E0]/30 text-slate-800 border-[#B2B5E0]',
+    Moderate: 'bg-[#e8f1fd] text-[#182138] border-[#c7ddf9]',
     High: 'bg-amber-50 text-amber-800 border-amber-200',
     Severe: 'bg-rose-50 text-rose-700 border-rose-200',
     Medium: 'bg-amber-50 text-amber-800 border-amber-200',
@@ -21,7 +21,7 @@ export function StatusBadge({ level, lang = 'en' }) {
     Active: 'bg-rose-50 text-rose-700 border-rose-200',
     Responding: 'bg-amber-50 text-amber-800 border-amber-200',
     Resolved: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-    active: 'bg-[#C5ADC5]/30 text-slate-800 border-[#C5ADC5]',
+    active: 'bg-[#e8f1fd] text-[#182138] border-[#c7ddf9]',
     exited: 'bg-slate-100 text-slate-600 border-slate-200',
   };
   const label = getText(lang).badges?.[level] || level;
@@ -36,18 +36,18 @@ export function StatusBadge({ level, lang = 'en' }) {
   );
 }
 
-export function StatCard({ title, value, subtitle, icon: Icon, tint = 'purple' }) {
+export function StatCard({ title, value, subtitle, icon: Icon, tint = 'blue' }) {
   const tints = {
-    purple: 'bg-[#f4eef5] border-[#C5ADC5]/45 icon-bg:bg-[#C5ADC5]/40',
-    rose: 'bg-[#fdf2f4] border-rose-200/70',
-    amber: 'bg-[#fef9ec] border-amber-200/70',
-    blue: 'bg-[#eff1fa] border-[#B2B5E0]/55',
+    purple: 'bg-[#f1f6fd] border-[#dce8fa]',
+    rose: 'bg-[#fdf4f6] border-rose-200/70',
+    amber: 'bg-[#fef9ee] border-amber-200/70',
+    blue: 'bg-[#edf4fe] border-[#d4e5fc]',
   };
   const iconTints = {
-    purple: 'bg-[#C5ADC5]/45 text-slate-800',
-    rose: 'bg-rose-200/65 text-rose-800',
-    amber: 'bg-amber-200/65 text-amber-900',
-    blue: 'bg-[#B2B5E0]/55 text-slate-800',
+    purple: 'bg-[#dceafd] text-[#182138]',
+    rose: 'bg-rose-100 text-rose-600',
+    amber: 'bg-amber-100 text-amber-700',
+    blue: 'bg-[#dceafd] text-[#182138]',
   };
   return (
     <div className={`rounded-2xl border p-4 shadow-[0_6px_18px_rgba(148,163,184,0.10)] ${tints[tint] || tints.purple}`}>
@@ -72,7 +72,7 @@ export function Modal({ open, title, onClose, children }) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
       <div className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white shadow-xl">
-        <div className="flex items-center justify-between border-b border-slate-200 bg-[#C5ADC5]/25 px-5 py-3.5 rounded-t-2xl">
+        <div className="flex items-center justify-between border-b border-[#dce8fa] bg-[#f1f6fd] px-5 py-3.5 rounded-t-2xl">
           <h3 className="text-base font-semibold text-slate-900">{title}</h3>
           <button
             onClick={onClose}

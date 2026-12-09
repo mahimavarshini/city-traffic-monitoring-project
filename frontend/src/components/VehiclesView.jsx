@@ -128,13 +128,13 @@ export function VehiclesView({ vehicles, zones, isAdmin, language = 'en', onRefr
           {isAdmin ? (
             <button
               onClick={openCreate}
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#C5ADC5] px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-[#b79bb7] cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#182138] hover:bg-[#232f4f] px-4 py-2 text-sm font-semibold text-white shadow-[0_6px_16px_rgba(24,33,56,0.20)] cursor-pointer"
             >
               <Plus className="h-4 w-4" />
               {tv.addVehicle}
             </button>
           ) : (
-            <span className="rounded-full border border-[#B2B5E0] bg-[#B2B5E0]/20 px-3 py-1 text-xs font-medium text-slate-700">
+            <span className="rounded-full border border-[#c7ddf9] bg-[#e8f1fd] px-3 py-1 text-xs font-medium text-[#182138]">
               {tv.viewOnly}
             </span>
           )}
@@ -147,13 +147,13 @@ export function VehiclesView({ vehicles, zones, isAdmin, language = 'en', onRefr
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={tv.searchPlaceholder}
-              className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-9 pr-3 text-sm text-slate-800 placeholder-slate-400 focus:border-[#B2B5E0] focus:outline-none"
+              className="w-full rounded-lg border border-slate-200 bg-[#f1f6fd] py-2 pl-9 pr-3 text-sm text-slate-800 placeholder-slate-400 focus:border-[#2563eb] focus:bg-white focus:outline-none"
             />
           </div>
           <select
             value={zoneFilter}
             onChange={(e) => setZoneFilter(e.target.value)}
-            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-[#B2B5E0] focus:outline-none"
+            className="rounded-lg border border-slate-200 bg-[#f1f6fd] px-3 py-2 text-sm text-slate-800 focus:border-[#2563eb] focus:bg-white focus:outline-none"
           >
             <option value="all">{tv.allZones}</option>
             {zones.map((z) => (
@@ -165,7 +165,7 @@ export function VehiclesView({ vehicles, zones, isAdmin, language = 'en', onRefr
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-[#B2B5E0] focus:outline-none"
+            className="rounded-lg border border-slate-200 bg-[#f1f6fd] px-3 py-2 text-sm text-slate-800 focus:border-[#2563eb] focus:bg-white focus:outline-none"
           >
             <option value="all">{tv.allStatuses}</option>
             <option value="active">{tv.active}</option>
@@ -176,7 +176,7 @@ export function VehiclesView({ vehicles, zones, isAdmin, language = 'en', onRefr
         <div className="mt-4 overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead>
-              <tr className="border-b border-slate-200 bg-[#B2B5E0]/25 text-xs font-semibold uppercase text-slate-700">
+              <tr className="border-b border-[#dce8fa] bg-[#f1f6fd] text-xs font-semibold uppercase text-slate-700">
                 <th className="py-2.5 px-3">{tv.plate}</th>
                 <th className="py-2.5 px-3">{tv.type}</th>
                 <th className="py-2.5 px-3">{tv.count}</th>
@@ -339,7 +339,7 @@ export function VehiclesView({ vehicles, zones, isAdmin, language = 'en', onRefr
             <button
               type="submit"
               disabled={saving}
-              className="rounded-lg bg-[#C5ADC5] px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-[#b79bb7] disabled:opacity-50 cursor-pointer"
+              className="rounded-lg bg-[#182138] hover:bg-[#232f4f] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50 cursor-pointer"
             >
               {saving ? 'Saving...' : editing ? 'Save Changes' : 'Add Vehicle'}
             </button>
